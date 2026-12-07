@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Refranes</title>
+<style>
+:root{--bg:#fff6e9;--fg:#33230f;--card:#fff;--line:#efd9b4;--acc:#a85400;--ok:#2f9e44;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c150c;--fg:#f9efdf;--card:#2a2013;--line:#51401f;--acc:#e8890c;--ok:#51cf66;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1c150c;--fg:#f9efdf;--card:#2a2013;--line:#51401f;--acc:#e8890c;--ok:#51cf66;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;padding:14px 10px 28px;min-height:100vh;-webkit-user-select:none;user-select:none}
+h1{font-size:1.7rem;margin:4px 0}
+.help{font-size:1.15rem;text-align:center;max-width:430px;margin:2px 0 8px;line-height:1.35}
+.stats{font-size:1.2rem;font-weight:700;margin-bottom:10px;text-align:center}
+#eq{width:min(94vw,440px);background:var(--card);border:3px solid var(--line);border-radius:18px;padding:22px 12px;text-align:center;font-size:min(7.5vw,34px);font-weight:800;margin-bottom:12px;line-height:1.3}
+#eq b{color:var(--ok)}
+#opts{display:grid;gap:10px;width:min(94vw,440px)}
+.o{min-height:72px;font-size:min(5.8vw,26px);font-weight:700;border:3px solid var(--line);border-radius:16px;background:var(--card);color:var(--fg);padding:10px 12px}
+.o.off{background:#ffc9c9;color:#8a2a2a;opacity:.45}
+.o.right{background:#2b7a37;border-color:#2b7a37;color:#fff;opacity:1}
+#msg{font-size:1.25rem;font-weight:700;color:var(--acc);min-height:2.6em;text-align:center;margin:10px 0 4px;max-width:430px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:14px;padding:12px 18px;font-size:1.15rem;font-weight:700;min-height:54px}
+.btn.alt{background:var(--card);color:var(--fg);border:3px solid var(--line)}
+.btn.alt.on{border-color:var(--acc)}
+#nextBtn{font-size:1.4rem;min-height:64px;padding:14px 34px;background:var(--ok)}
+</style>
+<link rel="manifest" href="manifest-refranes.webmanifest"><link rel="icon" type="image/png" href="icons/refranes-192.png"><link rel="apple-touch-icon" href="icons/refranes.png"><meta name="theme-color" content="#a85400"><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></head>
+<body>
+<a href="index.html" style="align-self:flex-start;font-size:1.05rem;font-weight:700;color:inherit;opacity:.75;text-decoration:none;padding:6px 4px 2px">← Mis juegos</a>
+<h1>Refranes</h1>
+<p class="help">¿Cómo termina el refrán? Elige la respuesta. Sin prisas y sin tiempo.</p>
+<div class="stats"><span id="prog"></span> · A la primera: <span id="good">0</span></div>
+<div id="eq"></div>
+<div id="opts"></div>
+<div id="msg"></div>
+<div class="row"><button class="btn" id="nextBtn" style="display:none">Siguiente</button></div>
+<div class="row"><button class="btn" id="hintBtn">Pista</button><button class="btn" id="newBtn">Nueva ronda</button><button class="btn" id="readBtn">🔊 Leer</button><button class="btn" id="musicBtn">🎵 Sonido: sí</button></div>
+<script>
+const $=id=>document.getElementById(id);
+const say=t=>{$("msg").textContent=t};
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const TOTAL=10;
+const R=[["A quien madruga,","Dios le ayuda."],["Más vale pájaro en mano","que ciento volando."],["No por mucho madrugar","amanece más temprano."],["A caballo regalado","no le mires el diente."],["Perro ladrador,","poco mordedor."],["En boca cerrada","no entran moscas."],["Camarón que se duerme,","se lo lleva la corriente."],["Dime con quién andas","y te diré quién eres."],["A mal tiempo,","buena cara."],["Más vale tarde","que nunca."],["Ojos que no ven,","corazón que no siente."],["Quien mucho abarca,","poco aprieta."],["En casa del herrero,","cuchillo de palo."],["Cría cuervos","y te sacarán los ojos."],["A buen entendedor,","pocas palabras bastan."],["Quien siembra vientos","recoge tempestades."],["Más sabe el diablo por viejo","que por diablo."],["Agua que no has de beber,","déjala correr."],["No es oro","todo lo que reluce."],["Al pan, pan,","y al vino, vino."],["Quien canta,","su mal espanta."],["A río revuelto,","ganancia de pescadores."],["Hasta el cuarenta de mayo","no te quites el sayo."],["En abril,","aguas mil."],["Año de nieves,","año de bienes."],["Quien fue a Sevilla","perdió su silla."],["El que la sigue","la consigue."],["De tal palo,","tal astilla."],["Más vale prevenir","que curar."],["A falta de pan,","buenas son tortas."],["No hay mal","que por bien no venga."],["Quien tiene boca","se equivoca."],["Zapatero,","a tus zapatos."],["Donde fueres,","haz lo que vieres."],["El que mucho corre,","pronto para."],["Poco a poco","se va lejos."],["Gato escaldado","del agua fría huye."],["A palabras necias,","oídos sordos."],["Quien bien te quiere","te hará llorar."],["Cada oveja","con su pareja."],["Unos nacen con estrella","y otros nacen estrellados."],["Lo cortés","no quita lo valiente."],["Sobre gustos","no hay nada escrito."],["Del dicho al hecho","hay mucho trecho."],["Aunque la mona se vista de seda,","mona se queda."]];
+const mix=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
+let q=null,idx=0,good=0,tries=0,done=false,bag=[];
+function newQ(){
+  if(!bag.length)bag=mix(R.map((_,i)=>i));
+  const k=bag.pop(),ans=R[k][1];
+  const others=mix(R.filter((_,i)=>i!==k).map(x=>x[1])).slice(0,2);
+  q={start:R[k][0],ans,opts:mix([ans,...others]),off:new Set()};tries=0;done=false;
+}
+function render(){
+  $("good").textContent=good;
+  const end=idx>=TOTAL;
+  $("prog").textContent=end?"Fin":"Refrán "+(idx+1)+" de "+TOTAL;
+  $("readBtn").disabled=end;
+  if(end){
+    $("eq").innerHTML="🎉";$("opts").innerHTML="";$("nextBtn").style.display="none";return;
+  }
+  $("eq").innerHTML=q.start+" "+(done?"<b>"+q.ans+"</b>":"…");
+  $("opts").innerHTML=q.opts.map((v,i)=>`<button class="o${q.off.has(v)?" off":""}${done&&v===q.ans?" right":""}" data-i="${i}"${q.off.has(v)||done?" disabled":""}>${v}</button>`).join("");
+  $("nextBtn").style.display=done?"":"none";
+  $("nextBtn").textContent=idx===TOTAL-1?"Terminar":"Siguiente";
+}
+function choose(v){
+  if(done||idx>=TOTAL)return;
+  if(v===q.ans){
+    done=true;if(tries===0)good++;
+    say(["¡Muy bien!","¡Correcto!","¡Perfecto!","¡Eso es!"][Math.random()*4|0]);sfx("ok");
+  }else{tries++;q.off.add(v);say("Casi. Prueba con otro, sin prisa.");sfx("bad")}
+  render();
+}
+function next(){
+  hush();
+  idx++;say("");
+  if(idx>=TOTAL){say("¡Terminaste! Has acertado "+good+" de "+TOTAL+" a la primera.");sfx("win")}
+  else newQ();
+  render();
+}
+function hint(){
+  if(done||idx>=TOTAL)return;
+  const w=q.opts.filter(v=>v!==q.ans&&!q.off.has(v));
+  if(w.length<2)return;
+  q.off.add(w[0]);tries++;say("Te he quitado una opción.");render();
+}
+function hush(){if("speechSynthesis"in window)speechSynthesis.cancel()}
+function read(){
+  if(idx>=TOTAL)return;
+  if(!("speechSynthesis"in window)){say("Este móvil no puede leer en voz alta.");return}
+  hush();
+  const u=new SpeechSynthesisUtterance(done?q.start+" "+q.ans:q.start+"... "+q.opts.filter(v=>!q.off.has(v)).join(" ... "));
+  u.lang="es-ES";u.rate=.85;speechSynthesis.speak(u);
+}
+function newRound(){hush();idx=0;good=0;say("");newQ();render()}
+$("opts").addEventListener("click",e=>{const b=e.target.closest(".o");if(b&&!b.disabled)choose(q.opts[+b.dataset.i])});
+$("nextBtn").addEventListener("click",next);
+$("hintBtn").addEventListener("click",hint);
+$("newBtn").addEventListener("click",newRound);
+$("readBtn").addEventListener("click",read);
+/* Sonido */
+let ac=null,master=null,mTimer=null,beat=0,musicOn=true;
+try{if(localStorage.getItem("musica")==="no")musicOn=false}catch(e){}
+const MEL=[261.63,293.66,329.63,392,440,523.25],PAD=[[130.81,196,329.63],[110,164.81,261.63],[174.61,261.63,440],[98,196,293.66]];
+function tone(f,t,d,v,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.08);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.1)}
+function tick(){const t=ac.currentTime+.05;if(beat%4===0)PAD[(beat/4|0)%4].forEach(f=>tone(f,t,3.4,.035,"triangle"));if(Math.random()<.65)tone(MEL[Math.random()*MEL.length|0],t,1.8,.05,"sine");beat++}
+function musicStart(){if(!musicOn)return;if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();master=ac.createGain();master.gain.value=.6;master.connect(ac.destination)}ac.resume();clearInterval(mTimer);tick();mTimer=setInterval(tick,750)}
+function musicStop(){clearInterval(mTimer);mTimer=null;if(ac)ac.suspend()}
+function sfx(k){if(!ac||!musicOn)return;ac.resume();const t=ac.currentTime+.02;if(k==="ok")[523.25,659.25,783.99].forEach((f,i)=>tone(f,t+i*.09,.5,.09,"sine"));else if(k==="bad"){tone(220,t,.28,.07,"triangle");tone(185,t+.12,.35,.07,"triangle")}else if(k==="win")[523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,t+i*.14,.8,.09,"sine"));else tone(440,t,.12,.04,"sine")}
+function musicLabel(){$("musicBtn").textContent=musicOn?"🎵 Sonido: sí":"🔇 Sonido: no"}
+$("musicBtn").addEventListener("click",()=>{musicOn=!musicOn;try{localStorage.setItem("musica",musicOn?"si":"no")}catch(e){}musicLabel();musicOn?musicStart():musicStop()});
+document.addEventListener("pointerdown",()=>{if(musicOn&&!mTimer)musicStart()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){if(mTimer){clearInterval(mTimer);mTimer=null;if(ac)ac.suspend()}}else if(musicOn&&ac)musicStart()});
+musicLabel();
+newRound();
+</script>
+</body>
+</html>
