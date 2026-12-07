@@ -15,10 +15,19 @@ h1{font-size:1.5rem;margin:0 0 8px}
 #gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;width:min(96vw,640px)}
 .thumb{background:#fff;border:3px solid var(--line);border-radius:16px;padding:6px;aspect-ratio:1}
 .thumb img{width:100%;height:100%;object-fit:contain;display:block}
-#canvas{width:min(96vw,560px,58vh);aspect-ratio:1;background:#fff;border:3px solid var(--line);border-radius:14px;touch-action:manipulation;display:block}
-#palette{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;width:min(96vw,420px);margin:10px 0}
-.col{aspect-ratio:1;border-radius:50%;border:3px solid rgba(0,0,0,.2);padding:0;font-size:1.3rem}
-.col.on{border:5px solid var(--fg);transform:scale(1.15)}
+#paint{position:fixed;inset:0;display:flex;flex-direction:column;background:#fff;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);touch-action:manipulation}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px}
+.ico{width:58px;height:58px;border-radius:50%;border:2px solid #d0c8d8;background:#fff;font-size:1.7rem;padding:0;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.ico:disabled{opacity:.35}
+#area{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+#canvas{display:block}
+#colorBtn{width:76px;height:76px;border-radius:50%;border:6px solid #fff;box-shadow:0 0 0 3px #555,0 3px 10px rgba(0,0,0,.3);font-size:2rem;padding:0}
+@media (orientation:landscape){#paint{flex-direction:row}.bar{flex-direction:column}.bar span{width:0!important}#area{min-width:0;align-self:stretch}}
+#popup{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:14px;z-index:2}
+#box{background:var(--card);border-radius:22px;padding:18px;width:min(100%,420px);max-height:100%;overflow:auto}
+#palette{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:12px}
+.col{aspect-ratio:1;border-radius:50%;border:3px solid rgba(0,0,0,.2);padding:0;font-size:1.5rem}
+.col.on{border:6px solid var(--fg)}
 .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}
 .btn{background:var(--acc);color:#fff;border:0;border-radius:14px;padding:10px 14px;font-size:1.1rem;font-weight:700;min-height:52px}
 .btn:disabled{opacity:.4}
@@ -34,16 +43,21 @@ h1{font-size:1.5rem;margin:0 0 8px}
   <div id="gallery"></div>
   <p class="credit">Dibujos adaptados de <a href="https://openmoji.org">OpenMoji</a>, licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es">CC BY-SA 4.0</a>.</p>
 </div>
-<div id="paint" hidden style="display:flex;flex-direction:column;align-items:center">
-  <canvas id="canvas" width="900" height="900" aria-label="Dibujo para colorear"></canvas>
-  <div id="palette"></div>
-  <div class="row">
-    <button class="btn" id="backBtn">🖼️ Dibujos</button>
-    <button class="btn" id="undoBtn">↩️ Deshacer</button>
-    <button class="btn" id="clearBtn">🧽 Limpiar</button>
-    <button class="btn" id="saveBtn">💾 Guardar</button>
+<div id="paint" hidden>
+  <div class="bar">
+    <button class="ico" id="backBtn" aria-label="Volver a los dibujos">🖼️</button>
+    <span style="flex:1"></span>
+    <button class="ico" id="clearBtn" aria-label="Borrar todos los colores">🗑️</button>
+    <button class="ico" id="saveBtn" aria-label="Guardar">💾</button>
+  </div>
+  <div id="area"><canvas id="canvas" width="900" height="900" aria-label="Dibujo para colorear"></canvas></div>
+  <div class="bar">
+    <button class="ico" id="undoBtn" aria-label="Deshacer">↩️</button>
+    <button id="colorBtn" aria-label="Elegir color">🎨</button>
+    <span style="width:58px"></span>
   </div>
 </div>
+<div id="popup" hidden role="dialog" aria-label="Colores"><div id="box"><div id="palette"></div></div></div>
 <script>
 const $=id=>document.getElementById(id);
 const IDS="1F436 1F431 1F430 1F43B 1F981 1F418 1F422 1F427 1F989 1F416 1F404 1F434 1F984 1F433 1F420 1F419 1F980 1F98B 1F41D 1F41E 1F33B 1F337 1F333 1F344 1F308 1F3E0 1F3F0 1F697 1F682 1F69C 1F680 2708 26F5 1F681 1F34E 1F353 1F349 1F366 1F9C1 1F382 1F388 1FA81 1F9F8 26C4".split(" ");
@@ -53,19 +67,31 @@ const mk=()=>{const c=document.createElement("canvas");c.width=c.height=N;return
 const paint=mk(),pg=paint.getContext("2d",{willReadFrequently:true}),lines=mk(),lg=lines.getContext("2d",{willReadFrequently:true});
 let color=COLORS[0][0],wall=null,undo=[],key=null,ac=null;
 function white(g){g.fillStyle="#fff";g.fillRect(0,0,N,N)}
-function show(){ctx.globalCompositeOperation="source-over";ctx.drawImage(paint,0,0);ctx.globalCompositeOperation="multiply";ctx.drawImage(lines,0,0);$("undoBtn").disabled=!undo.length}
+function fit(){const a=$("area"),side=Math.max(0,Math.min(a.clientWidth,a.clientHeight));cv.style.width=cv.style.height=side+"px"}
+function frame(){const d=pg.getImageData(0,0,1,1).data;$("paint").style.background="rgb("+d[0]+","+d[1]+","+d[2]+")"}
+function show(){frame();ctx.globalCompositeOperation="source-over";ctx.drawImage(paint,0,0);ctx.globalCompositeOperation="multiply";ctx.drawImage(lines,0,0);$("undoBtn").disabled=!undo.length}
 function keep(){if(key)try{localStorage.setItem(key,paint.toDataURL())}catch(e){}}
 function open(src,id){
   const img=new Image();
   img.onload=()=>{
     white(lg);white(pg);
-    const s=Math.min(N/img.width,N/img.height),w=img.width*s,h=img.height*s;
-    lg.drawImage(img,(N-w)/2,(N-h)/2,w,h);
+    /* los dibujos incluidos se recortan para que se vean lo más grandes posible */
+    let sx=0,sy=0,sw=img.width,sh=img.height;
+    if(id){
+      lg.drawImage(img,0,0,N,N);
+      const q=lg.getImageData(0,0,N,N).data;
+      let x0=N,y0=N,x1=0,y1=0;
+      for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(q[(y*N+x)*4]<128){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+      if(x1>x0){const k=img.width/N;sx=x0*k;sy=y0*k;sw=(x1-x0+1)*k;sh=(y1-y0+1)*k}
+      white(lg);
+    }
+    const s=Math.min(N/sw,N/sh)*(id?.94:1),w=sw*s,h=sh*s;
+    lg.drawImage(img,sx,sy,sw,sh,(N-w)/2,(N-h)/2,w,h);
     const d=lg.getImageData(0,0,N,N).data;
     wall=new Uint8Array(N*N);
     for(let i=0;i<N*N;i++)wall[i]=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11<128?1:0;
-    undo=[];key=id?"pintar-"+id:null;
-    $("pick").hidden=true;$("paint").hidden=false;show();scrollTo(0,0);
+    undo=[];key=id?"pintar2-"+id:null;
+    $("pick").hidden=true;$("paint").hidden=false;fit();show();
     let saved=null;try{saved=key&&localStorage.getItem(key)}catch(e){}
     if(saved){const p=new Image(),k=key;p.onload=()=>{if(k===key){pg.drawImage(p,0,0);show()}};p.src=saved}
   };
@@ -109,18 +135,26 @@ cv.addEventListener("click",e=>{
   const x=Math.floor((e.clientX-r.left-cv.clientLeft)*N/cv.clientWidth),y=Math.floor((e.clientY-r.top-cv.clientTop)*N/cv.clientHeight);
   if(x>=0&&y>=0&&x<N&&y<N)fill(x,y);
 });
+function mark(){$("colorBtn").style.background=color;$("colorBtn").textContent=color==="#ffffff"?"🧽":"🎨"}
+mark();
+$("colorBtn").onclick=()=>$("popup").hidden=false;
+$("popup").onclick=e=>{if(e.target===$("popup"))$("popup").hidden=true};
+/* tocar fuera del dibujo pinta el fondo */
+$("paint").onclick=e=>{if(wall&&e.target.matches("#paint,#area,.bar,.bar span"))fill(0,0)};
+addEventListener("resize",()=>{if(!$("paint").hidden)fit()});
+function full(){const d=document.documentElement;if(d.requestFullscreen&&!document.fullscreenElement)d.requestFullscreen().catch(()=>{})}
 COLORS.forEach(([c,name],i)=>{
   const b=document.createElement("button");
   b.className="col"+(i?"":" on");b.style.background=c;b.setAttribute("aria-label",name);
   if(name==="Borrar")b.textContent="🧽";
-  b.onclick=()=>{color=c;document.querySelectorAll(".col").forEach(x=>x.classList.toggle("on",x===b))};
+  b.onclick=()=>{color=c;mark();document.querySelectorAll(".col").forEach(x=>x.classList.toggle("on",x===b));$("popup").hidden=true};
   $("palette").appendChild(b);
 });
 IDS.forEach((id,i)=>{
   const b=document.createElement("button");
   b.className="thumb";b.setAttribute("aria-label","Dibujo "+(i+1));
   b.innerHTML='<img src="dibujos/'+id+'.svg" alt="">';
-  b.onclick=()=>open("dibujos/"+id+".svg",id);
+  b.onclick=()=>{full();open("dibujos/"+id+".svg",id)};
   $("gallery").appendChild(b);
 });
 $("fileBtn").onclick=()=>$("file").click();

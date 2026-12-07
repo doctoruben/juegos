@@ -3,7 +3,7 @@
  "short_name": "Pintar",
  "start_url": "pintar.html",
  "scope": "pintar.html",
- "display": "standalone",
+ "display": "fullscreen",
  "orientation": "any",
  "background_color": "#ffffff",
  "theme_color": "#9c36b5",
