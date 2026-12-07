@@ -142,7 +142,6 @@ $("popup").onclick=e=>{if(e.target===$("popup"))$("popup").hidden=true};
 /* tocar fuera del dibujo pinta el fondo */
 $("paint").onclick=e=>{if(wall&&e.target.matches("#paint,#area,.bar,.bar span"))fill(0,0)};
 addEventListener("resize",()=>{if(!$("paint").hidden)fit()});
-function full(){const d=document.documentElement;if(d.requestFullscreen&&!document.fullscreenElement)d.requestFullscreen().catch(()=>{})}
 COLORS.forEach(([c,name],i)=>{
   const b=document.createElement("button");
   b.className="col"+(i?"":" on");b.style.background=c;b.setAttribute("aria-label",name);
@@ -154,7 +153,7 @@ IDS.forEach((id,i)=>{
   const b=document.createElement("button");
   b.className="thumb";b.setAttribute("aria-label","Dibujo "+(i+1));
   b.innerHTML='<img src="dibujos/'+id+'.svg" alt="">';
-  b.onclick=()=>{full();open("dibujos/"+id+".svg",id)};
+  b.onclick=()=>open("dibujos/"+id+".svg",id);
   $("gallery").appendChild(b);
 });
 $("fileBtn").onclick=()=>$("file").click();
