@@ -2,7 +2,7 @@
  "name": "Pintar",
  "short_name": "Pintar",
  "start_url": "pintar.html",
- "scope": "./",
+ "scope": "pintar.html",
  "display": "standalone",
  "orientation": "any",
  "background_color": "#ffffff",
@@ -18,5 +18,6 @@
    "sizes": "512x512",
    "type": "image/png"
   }
- ]
+ ],
+ "id": "pintar.html"
 }
