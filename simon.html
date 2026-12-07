@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simón</title>
+<style>
+:root{--bg:#f1f6fb;--fg:#152433;--card:#fff;--line:#cddcea;--acc:#1864ab;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101820;--fg:#e8f1f9;--card:#1a2530;--line:#334759;--acc:#1c7ed6;color-scheme:dark}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;padding:14px 10px 28px;min-height:100vh;-webkit-user-select:none;user-select:none}
+h1{font-size:1.7rem;margin:4px 0}
+.help{font-size:1.15rem;text-align:center;max-width:430px;margin:2px 0 8px;line-height:1.35}
+.stats{font-size:1.2rem;font-weight:700;margin-bottom:6px;text-align:center}
+#msg{font-size:1.35rem;font-weight:800;min-height:2.6em;display:flex;align-items:center;justify-content:center;text-align:center;margin:0 0 6px;max-width:430px}
+#pad{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:min(94vw,420px,62vh);margin-bottom:14px}
+.c{aspect-ratio:1;border:6px solid transparent;border-radius:24px;padding:0;filter:brightness(.62);touch-action:manipulation}
+.c.lit{filter:brightness(1.15);border-color:var(--fg);transform:scale(.96);box-shadow:0 0 28px 4px currentColor}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:14px;padding:12px 18px;font-size:1.15rem;font-weight:700;min-height:54px}
+.btn.alt{background:var(--card);color:var(--fg);border:3px solid var(--line)}
+.btn.alt.on{border-color:var(--acc)}
+.btn:disabled{opacity:.45}
+#startBtn{font-size:1.4rem;min-height:64px;padding:14px 34px;background:#2b8a3e}
+</style>
+<link rel="manifest" href="manifest-simon.webmanifest"><link rel="icon" type="image/png" href="icons/simon-192.png"><link rel="apple-touch-icon" href="icons/simon.png"><meta name="theme-color" content="#1864ab"><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></head>
+<body>
+<a href="index.html" style="align-self:flex-start;font-size:1.05rem;font-weight:700;color:inherit;opacity:.75;text-decoration:none;padding:6px 4px 2px">← Mis juegos</a>
+<h1>Simón</h1>
+<p class="help">Mira y escucha los colores. Después, tócalos en el mismo orden.</p>
+<div class="stats">Colores seguidos: <span id="score">0</span> · Récord: <span id="best">0</span></div>
+<div id="msg" aria-live="polite"></div>
+<div id="pad">
+<button class="c" data-c="0" style="background:#2f9e44;color:#2f9e44" aria-label="Verde"></button>
+<button class="c" data-c="1" style="background:#e03131;color:#e03131" aria-label="Rojo"></button>
+<button class="c" data-c="2" style="background:#fcc419;color:#fcc419" aria-label="Amarillo"></button>
+<button class="c" data-c="3" style="background:#1c7ed6;color:#1c7ed6" aria-label="Azul"></button>
+</div>
+<div class="row"><button class="btn" id="startBtn">Empezar</button><button class="btn" id="againBtn" disabled>Ver otra vez</button></div>
+<div class="row"><button class="btn alt on" data-s="900">Despacio</button><button class="btn alt" data-s="650">Normal</button><button class="btn alt" data-s="420">Rápido</button></div>
+<div class="row"><button class="btn" id="soundBtn"></button></div>
+<script>
+const $=id=>document.getElementById(id);
+const say=t=>{$("msg").textContent=t};
+const pads=[...document.querySelectorAll(".c")];
+const FREQ=[392,329.63,261.63,523.25];
+let seq=[],pos=0,speed=900,state="idle",best=0,score=0,run=0,sound=true;
+try{best=+localStorage.getItem("simon-record")||0;sound=localStorage.getItem("musica")!=="no"}catch(e){}
+let ac=null;
+function audio(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(A)ac=new A()}if(ac)ac.resume()}
+function tone(f,d,type,delay){if(!sound||!ac)return;const t=ac.currentTime+.01+(delay||0),o=ac.createOscillator(),g=ac.createGain();o.type=type||"triangle";o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.25,t+.03);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d+.05)}
+const timers=new Set();
+function later(fn,ms){const id=setTimeout(()=>{timers.delete(id);fn()},ms);timers.add(id)}
+function stopAll(){run++;timers.forEach(clearTimeout);timers.clear();pads.forEach(p=>p.classList.remove("lit"))}
+function flash(i,ms){const p=pads[i],k=run;p.classList.add("lit");tone(FREQ[i],ms/1000+.1);clearTimeout(p.off);p.off=setTimeout(()=>{if(k===run)p.classList.remove("lit")},ms)}
+function ui(){
+  $("score").textContent=score;$("best").textContent=best;
+  $("againBtn").disabled=state!=="play";
+  $("startBtn").textContent=state==="idle"?"Empezar":"Empezar de nuevo";
+}
+function show(){
+  stopAll();state="show";pos=0;say("👀 Mira y escucha…");ui();
+  seq.forEach((c,i)=>later(()=>flash(c,speed*.65),800+i*speed));
+  later(()=>{state="play";say("👉 Ahora tú");ui()},800+seq.length*speed);
+}
+function addStep(){seq.push(Math.random()*4|0);show()}
+function start(){audio();seq=[];score=0;addStep()}
+function press(i){
+  audio();
+  if(state==="idle"){flash(i,350);return}
+  if(state!=="play")return;
+  if(i!==seq[pos]){
+    stopAll();state="wait";tone(150,.6,"sine");say("Casi. Vamos a verlo otra vez.");ui();
+    later(show,1600);return;
+  }
+  flash(i,350);pos++;
+  if(pos<seq.length)return;
+  score=seq.length;
+  if(score>best){best=score;try{localStorage.setItem("simon-record",best)}catch(e){}}
+  state="wait";say(["¡Muy bien!","¡Correcto!","¡Perfecto!","¡Eso es!"][Math.random()*4|0]);ui();
+  later(addStep,1300);
+}
+pads.forEach((p,i)=>{
+  p.addEventListener("pointerdown",()=>press(i));
+  p.addEventListener("click",e=>{if(e.detail===0)press(i)});
+});
+$("startBtn").addEventListener("click",start);
+$("againBtn").addEventListener("click",()=>{if(state==="play"){audio();show()}});
+document.querySelectorAll("[data-s]").forEach(b=>b.addEventListener("click",()=>{
+  speed=+b.dataset.s;
+  document.querySelectorAll("[data-s]").forEach(x=>x.classList.toggle("on",x===b));
+}));
+function soundLabel(){$("soundBtn").textContent=sound?"🎵 Sonido: sí":"🔇 Sonido: no"}
+$("soundBtn").addEventListener("click",()=>{sound=!sound;try{localStorage.setItem("musica",sound?"si":"no")}catch(e){}audio();soundLabel()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&seq.length&&state!=="idle"){audio();show()}else if(document.hidden)stopAll()});
+soundLabel();say("Pulsa Empezar");ui();
+</script>
+</body>
+</html>
