@@ -1,0 +1,22 @@
+{
+ "name": "La ruleta",
+ "short_name": "La ruleta",
+ "start_url": "ruleta.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#ffffff",
+ "theme_color": "#ae3ec9",
+ "icons": [
+  {
+   "src": "icons/ruleta-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/ruleta.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

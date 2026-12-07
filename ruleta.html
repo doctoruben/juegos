@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>La ruleta</title>
+<style>
+:root{--bg:#f3f0ff;--fg:#1f1a33;--card:#fff;--line:#d8d0f5;--acc:#5f3dc4;--ok:#2f9e44;--no:#ffc9c9;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151226;--fg:#eeeaff;--card:#211c3a;--line:#40386b;--acc:#9d85f2;--ok:#51cf66;--no:#6b2a2a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#151226;--fg:#eeeaff;--card:#211c3a;--line:#40386b;--acc:#9d85f2;--ok:#51cf66;--no:#6b2a2a;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;padding:12px 10px 28px;min-height:100vh;-webkit-user-select:none;user-select:none}
+h1{font-size:1.7rem;margin:2px 0}
+.stats{display:flex;gap:20px;font-size:1.2rem;font-weight:700;margin:2px 0}
+#hearts{font-size:1.25rem;letter-spacing:1px;margin:4px 0;text-align:center}
+#wrapw{position:relative;width:min(56vw,230px);margin:16px 0 6px}
+#wrapw:before{content:"";position:absolute;top:-14px;left:50%;transform:translateX(-50%);border-left:13px solid transparent;border-right:13px solid transparent;border-top:24px solid var(--fg);z-index:2}
+#wheel{width:100%;aspect-ratio:1;border-radius:50%;border:5px solid var(--fg);overflow:hidden;transition:transform 3.2s cubic-bezier(.12,.6,.15,1)}
+#wheel svg{display:block;width:100%;height:100%}
+#cat{font-size:1.15rem;font-weight:700;color:var(--acc);margin:6px 0 4px;text-align:center}
+#phrase{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 14px;width:min(94vw,440px);margin:4px 0 6px;min-height:60px}
+.w{display:flex;flex-wrap:wrap;gap:3px;justify-content:center}
+.s,.p{width:1.1em;height:1.5em;font-size:min(5.8vw,26px);font-weight:800;display:flex;align-items:center;justify-content:center}
+.s{border-bottom:4px solid var(--fg)}
+.p{width:.6em}
+.s.lost{color:#e03131}
+#msg{font-size:1.2rem;font-weight:700;color:var(--acc);min-height:2.7em;text-align:center;margin:4px 0;max-width:430px}
+#kb{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;width:min(94vw,440px);margin:6px 0 12px}
+#kb.wait{opacity:.55}
+.k{height:56px;font-size:1.45rem;font-weight:800;border:3px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);padding:0}
+.k.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.k.no{background:var(--no);border-color:var(--no);opacity:.6}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:14px;padding:12px 18px;font-size:1.15rem;font-weight:700;min-height:54px}
+#spinBtn,#nextBtn{font-size:1.5rem;min-height:66px;padding:14px 38px;background:var(--ok)}
+#spinBtn:disabled{opacity:.5}
+</style>
+<link rel="manifest" href="manifest-ruleta.webmanifest"><link rel="icon" type="image/png" href="icons/ruleta-192.png"><link rel="apple-touch-icon" href="icons/ruleta.png"><meta name="theme-color" content="#ae3ec9"><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></head>
+<body>
+<a href="index.html" style="align-self:flex-start;font-size:1.05rem;font-weight:700;color:inherit;opacity:.75;text-decoration:none;padding:6px 4px 2px">← Mis juegos</a>
+<h1>La ruleta</h1>
+<div class="stats"><span>Puntos: <span id="score">0</span></span><span>Récord: <span id="best">0</span></span></div>
+<div id="hearts"></div>
+<div id="wrapw"><div id="wheel"><svg viewBox="0 0 200 200"><g id="wg"></g></svg></div></div>
+<div id="cat"></div>
+<div id="phrase"></div>
+<div id="msg"></div>
+<div class="row"><button class="btn" id="spinBtn">Girar la ruleta</button><button class="btn" id="nextBtn" style="display:none">Siguiente frase</button></div>
+<div id="kb"></div>
+<div class="row"><button class="btn" id="hintBtn">Pista</button><button class="btn" id="skipBtn">Otra frase</button><button class="btn" id="musicBtn">🎵 Sonido: sí</button></div>
+<script>
+const PH=["R|A caballo regalado no se le mira el diente", "R|A buen entendedor pocas palabras bastan", "R|A quien madruga Dios le ayuda", "R|Al mal tiempo buena cara", "R|Más vale pájaro en mano que ciento volando", "R|Más vale tarde que nunca", "R|Más vale prevenir que curar", "R|No hay mal que por bien no venga", "R|Ojos que no ven corazón que no siente", "R|En casa del herrero cuchillo de palo", "R|Perro ladrador poco mordedor", "R|Dime con quién andas y te diré quién eres", "R|El que mucho abarca poco aprieta", "R|Quien a buen árbol se arrima buena sombra le cobija", "R|No por mucho madrugar amanece más temprano", "R|Camarón que se duerme se lo lleva la corriente", "R|A grandes males grandes remedios", "R|Cría cuervos y te sacarán los ojos", "R|De tal palo tal astilla", "R|Donde manda capitán no manda marinero", "R|El hábito no hace al monje", "R|El mundo es un pañuelo", "R|En boca cerrada no entran moscas", "R|En el país de los ciegos el tuerto es el rey", "R|Hombre prevenido vale por dos", "R|La unión hace la fuerza", "R|Lo barato sale caro", "R|Mal de muchos consuelo de tontos", "R|No dejes para mañana lo que puedas hacer hoy", "R|No es oro todo lo que reluce", "R|Nunca es tarde si la dicha es buena", "R|Para muestra basta un botón", "R|Quien bien te quiere te hará llorar", "R|Quien canta su mal espanta", "R|Quien ríe el último ríe mejor", "R|Quien siembra vientos recoge tempestades", "R|Quien tiene boca se equivoca", "R|Sobre gustos no hay nada escrito", "R|Tanto va el cántaro a la fuente que al fin se rompe", "R|Todos los caminos llevan a Roma", "R|Una golondrina no hace verano", "R|Una imagen vale más que mil palabras", "R|Ver para creer", "R|A falta de pan buenas son tortas", "R|Agua que no has de beber déjala correr", "R|Barriga llena corazón contento", "R|Cada loco con su tema", "R|Cada oveja con su pareja", "R|Cuando el río suena agua lleva", "R|Con paciencia se gana el cielo", "R|De noche todos los gatos son pardos", "R|Del dicho al hecho hay mucho trecho", "R|Dios los cría y ellos se juntan", "R|El que a hierro mata a hierro muere", "R|El que la hace la paga", "R|El saber no ocupa lugar", "R|El que espera desespera", "R|Al pan pan y al vino vino", "R|El tiempo es oro", "R|En abril aguas mil", "R|Entre col y col lechuga", "R|Haz bien y no mires a quien", "R|La curiosidad mató al gato", "R|La excepción confirma la regla", "R|La letra con sangre entra", "R|La mejor defensa es un buen ataque", "R|La práctica hace al maestro", "R|Lo cortés no quita lo valiente", "R|Los trapos sucios se lavan en casa", "R|Mejor solo que mal acompañado", "R|Mientras hay vida hay esperanza", "R|Nadie es profeta en su tierra", "R|No hay peor sordo que el que no quiere oír", "R|No hay rosa sin espinas", "R|No se ganó Zamora en una hora", "R|Obras son amores y no buenas razones", "R|Poco a poco se va lejos", "R|Por la boca muere el pez", "R|Piedra que rueda no cría musgo", "R|Una cosa es predicar y otra dar trigo", "R|Quien algo quiere algo le cuesta", "R|Quien mal anda mal acaba", "R|Quien no arriesga no gana", "R|Quien no llora no mama", "R|Quien se pica ajos come", "R|Quien tiene un amigo tiene un tesoro", "R|Siempre llueve sobre mojado", "R|Sarna con gusto no pica", "R|Tras la tormenta llega la calma", "R|Zapatero a tus zapatos", "R|A río revuelto ganancia de pescadores", "R|Agua pasada no mueve molino", "R|El perezoso trabaja doble", "R|En martes ni te cases ni te embarques", "R|Lo que no mata engorda", "R|Lo prometido es deuda", "R|Cuando una puerta se cierra otra se abre", "R|El que no corre vuela", "R|Más sabe el diablo por viejo que por diablo", "R|Ande yo caliente y ríase la gente", "R|Cada maestrillo tiene su librillo", "R|El que avisa no es traidor", "R|En la variedad está el gusto", "R|Del árbol caído todos hacen leña", "R|La avaricia rompe el saco", "R|La cara es el espejo del alma", "R|No hay mal que cien años dure", "R|No todo el monte es orégano", "R|Ojo por ojo diente por diente", "R|Pagan justos por pecadores", "R|Quien da primero da dos veces", "R|Ni tanto ni tan calvo", "R|Perro no come perro", "R|Gato escaldado del agua fría huye", "R|Cuando el gato no está los ratones bailan", "R|A otro perro con ese hueso", "R|Mucho ruido y pocas nueces", "R|Dime de qué presumes y te diré de qué careces", "R|Antes que te cases mira lo que haces", "R|Hecha la ley hecha la trampa", "R|Hijo de gato caza ratón", "R|Las cosas de palacio van despacio", "R|Nunca llueve a gusto de todos", "R|El que se fue a Sevilla perdió su silla", "R|Árbol que crece torcido jamás su rama endereza", "R|Donde fueres haz lo que vieres", "R|Más vale una vez colorado que ciento amarillo", "R|Cada cosa a su tiempo", "R|A pan duro diente agudo", "R|Año de nieves año de bienes", "R|Marzo ventoso y abril lluvioso sacan a mayo florido y hermoso", "R|A palabras necias oídos sordos", "R|Al ojo del amo engorda el caballo", "R|Quien con lobos anda a aullar se enseña", "R|Cada uno es como Dios lo hizo", "R|La fe mueve montañas", "R|Dios aprieta pero no ahoga", "R|El que tiene padrino se bautiza", "R|Un clavo saca otro clavo", "R|Quien mucho duerme poco aprende", "R|A cada cerdo le llega su San Martín", "R|La esperanza es lo último que se pierde", "R|Cuando hay hambre no hay pan duro", "R|Gallina vieja hace buen caldo", "R|Más vale cabeza de ratón que cola de león", "R|Nadie sabe lo que tiene hasta que lo pierde", "R|Quien guarda halla", "R|Quien no se aventura no pasa la mar", "R|Todo llega a quien sabe esperar", "R|Vísteme despacio que tengo prisa", "R|Lo bueno si breve dos veces bueno", "R|Aunque la mona se vista de seda mona se queda", "R|Al que no quiere caldo taza y media", "R|Cuando menos se piensa salta la liebre", "R|Quien juega con fuego se quema", "R|Más vale maña que fuerza", "R|Más vale poco que nada", "R|La suerte de la fea la guapa la desea", "R|No hay que vender la piel del oso antes de cazarlo", "R|Una manzana al día mantiene al médico en la lejanía", "R|Dos cabezas piensan mejor que una", "R|Es de bien nacidos ser agradecidos", "R|Quien siembra recoge", "R|Ande o no ande caballo grande", "F|Estar en las nubes", "F|Meter la pata", "F|Tomar el pelo", "F|Costar un ojo de la cara", "F|Estar como una cabra", "F|Dar en el clavo", "F|Ser pan comido", "F|No tener pelos en la lengua", "F|Hacer oídos sordos", "F|Echar una mano", "F|Ponerse las pilas", "F|Dar calabazas", "F|Hablar por los codos", "F|Tener mala uva", "F|Quedarse con la boca abierta", "F|Hacer la vista gorda", "F|Tirar la casa por la ventana", "F|Ir al grano", "F|Dormir como un tronco", "F|Llover a cántaros", "F|Estar sin blanca", "F|Ser uña y carne", "F|Tener buena mano", "F|Ponerse como un tomate", "F|Estar en el séptimo cielo", "F|Dar gato por liebre", "F|Cambiar de chaqueta", "F|Salirse por la tangente", "F|No dar un palo al agua", "F|Pillar con las manos en la masa", "F|Armar un belén", "F|Pasarlo en grande", "F|Ver las estrellas", "F|Tener un nudo en la garganta", "F|Empezar la casa por el tejado", "F|Sacar las castañas del fuego", "F|Andarse por las ramas", "F|Hacer una montaña de un grano de arena", "F|Estar en la luna", "F|Ponerse las botas", "F|Echar leña al fuego", "F|Estar con el agua al cuello", "F|Tener la sangre fría", "F|Ser un cero a la izquierda", "F|Quedarse de piedra", "F|Tener la mosca detrás de la oreja", "F|Romper el hielo", "F|Estar en el ajo", "F|Ser la oveja negra", "F|Tener manga ancha", "F|Poner los pelos de punta", "F|Llevarse un chasco", "F|Estar al pie del cañón", "F|Dar la lata", "F|Tirar la toalla", "F|Pasar la noche en blanco", "F|No pegar ojo", "F|Ser un lince", "F|Buscar una aguja en un pajar", "F|Ver la luz al final del túnel", "F|Lavarse las manos", "F|Hacer castillos en el aire", "F|Tener el corazón en un puño", "F|Cruzarse de brazos", "F|Perder los papeles", "F|Tocar madera", "F|Poner la mano en el fuego", "F|Pedir peras al olmo", "F|Dejar a alguien plantado", "F|Ir sobre ruedas", "F|Pasarse de la raya", "F|Estar sin un duro", "F|Hacerse el sueco", "F|Con pelos y señales", "F|Como anillo al dedo", "F|Más claro que el agua", "F|Estar frito", "F|Poner el grito en el cielo", "F|Sin pies ni cabeza", "F|Estar hasta el gorro", "F|Al pie de la letra", "F|Con cuentagotas", "F|Por los pelos", "F|Echar un vistazo", "F|Salir de rositas", "F|Mandar a freír espárragos", "F|Estar en pañales", "F|Ser un pozo sin fondo", "F|Estar a dos velas", "F|Hacer de tripas corazón", "F|Echar el resto", "F|Tener un as en la manga", "F|Ser harina de otro costal", "F|Poner los puntos sobre las íes", "F|Quemar las naves", "F|Hablar a tontas y a locas", "F|Echar raíces", "F|Con la lengua fuera", "F|Irse por los cerros de Úbeda", "F|Tener cara de pocos amigos", "F|Estar entre la espada y la pared", "F|Hacer buenas migas", "F|Ser todo oídos", "F|Estar hecho polvo", "F|Matar el gusanillo", "F|Caerse del guindo", "F|Meterse en un lío", "F|A pie juntillas", "F|Saber algo al dedillo", "F|De higos a brevas", "F|En un abrir y cerrar de ojos", "F|Contra viento y marea", "F|De cabo a rabo", "F|Por arte de magia", "F|A pedir de boca", "F|Cada dos por tres", "F|Hacer su agosto", "F|Salir a flote", "F|Salvar los muebles", "F|Ser de armas tomar", "F|Tener buen ojo", "F|Tomar cartas en el asunto", "F|Venir al pelo", "F|Vivir de las rentas", "F|Volver a la carga", "F|Echar de menos", "F|Dar con la puerta en las narices", "C|El Teide es la montaña más alta de España", "C|Canarias tiene siete islas principales", "C|Tenerife es la isla más grande de Canarias", "C|La Gomera tiene un lenguaje silbado", "C|Lanzarote es famosa por sus volcanes", "C|El gofio se hace con cereales tostados", "C|Las papas arrugadas se comen con mojo", "C|En Fuerteventura hay playas enormes de arena", "C|La Palma se conoce como la isla bonita", "C|El Hierro es la isla más pequeña de las siete", "C|Las Palmas de Gran Canaria es la ciudad más grande de las islas", "C|Gran Canaria tiene dunas en Maspalomas", "C|Los Gigantes son unos acantilados de Tenerife", "C|El Carnaval de Santa Cruz es una gran fiesta en Tenerife", "C|Canarias tiene un clima suave durante todo el año", "C|El drago es un árbol muy antiguo y famoso de Canarias", "C|Lanzarote tiene el Parque Nacional de Timanfaya", "C|La lucha canaria es el deporte tradicional de las islas", "C|La Graciosa es una pequeña isla junto a Lanzarote", "C|Los guanches fueron los antiguos habitantes de Tenerife", "C|El timple es un instrumento típico de Canarias", "C|El queso de flor es típico de Gran Canaria", "C|Las islas Canarias están en el océano Atlántico", "C|Los vientos alisios refrescan las islas Canarias", "C|El barraquito es un café típico de Tenerife", "C|El bienmesabe es un dulce típico canario", "C|El Roque Nublo es una roca famosa de Gran Canaria", "C|Garajonay es un parque nacional de La Gomera", "C|La Caldera de Taburiente está en La Palma", "C|Los Jameos del Agua están en Lanzarote", "C|En Canarias se dice guagua para el autobús", "C|En Canarias se dice papa en lugar de patata", "D|La Tierra tarda un año en dar la vuelta al Sol", "D|Un día tiene veinticuatro horas", "D|Una semana tiene siete días", "D|El año tiene doce meses", "D|Los pulpos tienen tres corazones", "D|Las abejas fabrican la miel", "D|El delfín es un mamífero marino", "D|El murciélago es el único mamífero que vuela", "D|Las jirafas tienen el cuello muy largo", "D|El elefante es el animal terrestre más grande", "D|La ballena azul es el animal más grande del mundo", "D|Madrid es la capital de España", "D|El Quijote lo escribió Cervantes", "D|El ajedrez se juega con treinta y dos piezas", "D|Un euro tiene cien céntimos", "D|El arcoíris tiene siete colores", "D|La luz del Sol tarda unos ocho minutos en llegar a la Tierra", "D|Las plantas necesitan agua y luz para crecer", "D|El agua hierve a cien grados", "D|Una década son diez años", "D|Un siglo son cien años", "D|El Sol es una estrella", "D|La Luna gira alrededor de la Tierra", "D|El corazón bombea la sangre por todo el cuerpo", "D|Los pájaros ponen huevos", "D|La seda la fabrica un gusano", "D|El café se hace con granos tostados", "D|El pan se hace con harina", "D|El queso se hace con leche", "D|El vino se hace con uvas"];
+const CATN={R:"Refrán",F:"Frase hecha",C:"Canarias",D:"Dato curioso"};
+const $=id=>document.getElementById(id);
+const say=t=>{$("msg").textContent=t};
+const pick=a=>a[Math.random()*a.length|0];
+const KEYS=[..."ABCDEFGHIJKLMNÑOPQRSTUVWXYZ"],MAXE=10;
+const nrm=c=>{const u=c.toUpperCase();return u==="Ñ"?"Ñ":u.normalize("NFD").replace(/[\u0300-\u036f]/g,"")};
+const VALS=[100,200,150,300,50,250,500,100,400,150,200,350],COL=["#e03131","#f08c00","#2f9e44","#1c7ed6","#ae3ec9","#e8590c","#0c8599","#d6336c","#74b816","#3b5bdb","#f59f00","#5f3dc4"];
+let cur=null,used=new Set(),errors=0,st="spin",val=0,score=0,best=0,rot=0,seen=[];
+try{best=+localStorage.getItem("rf-best")||0;seen=JSON.parse(localStorage.getItem("rf-seen")||"[]")}catch(e){}
+(function wheel(){
+  let h="";
+  for(let i=0;i<12;i++){
+    const a1=(i*30-90)*Math.PI/180,a2=((i+1)*30-90)*Math.PI/180;
+    const x1=100+100*Math.cos(a1),y1=100+100*Math.sin(a1),x2=100+100*Math.cos(a2),y2=100+100*Math.sin(a2);
+    h+=`<path d="M100 100L${x1.toFixed(2)} ${y1.toFixed(2)}A100 100 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}Z" fill="${COL[i]}" stroke="#fff" stroke-width="1.5"/>`;
+    h+=`<text x="100" y="30" transform="rotate(${i*30+15} 100 100)" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">${VALS[i]}</text>`;
+  }
+  $("wg").innerHTML=h;
+})();
+function newPhrase(){
+  let free=PH.map((_,i)=>i).filter(i=>!seen.includes(i));
+  if(!free.length){seen=[];free=PH.map((_,i)=>i)}
+  const i=pick(free);seen.push(i);
+  try{localStorage.setItem("rf-seen",JSON.stringify(seen))}catch(e){}
+  cur={t:PH[i].slice(2),c:CATN[PH[i][0]]};
+  used=new Set();errors=0;st="spin";say("Gira la ruleta para empezar.");render();
+}
+const isL=c=>KEYS.includes(nrm(c));
+const solved=()=>[...cur.t].every(c=>!isL(c)||used.has(nrm(c)));
+function render(){
+  $("score").textContent=score;$("best").textContent=best;
+  $("hearts").textContent="❤️".repeat(MAXE-errors)+"🤍".repeat(errors);
+  $("cat").textContent=cur.c;
+  $("phrase").innerHTML=cur.t.split(" ").map(w=>`<div class="w">${[...w].map(c=>{
+    if(!isL(c))return `<span class="p">${c}</span>`;
+    const L=nrm(c),sh=used.has(L),lost=!sh&&st==="lose";
+    return `<span class="s${lost?" lost":""}">${sh||lost?c.toUpperCase():""}</span>`;
+  }).join("")}</div>`).join("");
+  const play=st==="spin"||st==="pick"||st==="spinning";
+  $("kb").className=st==="pick"?"":"wait";
+  $("kb").innerHTML=KEYS.map(L=>{
+    const u=used.has(L),inP=[...cur.t].some(c=>nrm(c)===L);
+    return `<button class="k${u?(inP?" ok":" no"):""}" data-l="${L}"${u||!play?" disabled":""}>${L}</button>`;
+  }).join("");
+  $("spinBtn").style.display=play?"":"none";
+  $("spinBtn").disabled=st!=="spin";
+  $("spinBtn").textContent=st==="spinning"?"Girando…":st==="pick"?"Elige una letra":"Girar la ruleta";
+  $("nextBtn").style.display=play?"none":"";
+  $("hintBtn").disabled=!play||st==="spinning";
+}
+function finish(w){
+  st=w?"win":"lose";
+  if(w){say("¡Frase completa! Muy bien.");sfx("win");if(score>best){best=score;try{localStorage.setItem("rf-best",best)}catch(e){}}}
+  else say("No pasa nada. La frase era: "+cur.t+".");
+}
+function spin(){
+  if(st!=="spin")return;
+  st="spinning";say("");render();
+  const k=Math.random()*12|0;
+  const delta=(((-(k*30+15)-rot)%360)+360)%360;
+  rot+=1440+delta;
+  $("wheel").style.transform="rotate("+rot+"deg)";
+  sfx("tap");
+  setTimeout(()=>{val=VALS[k];st="pick";say("Has sacado "+val+" puntos. ¡Elige una letra!");sfx("ok");render()},3300);
+}
+function choose(L){
+  if(used.has(L))return;
+  if(st==="spin"){say("Primero gira la ruleta.");sfx("bad");return}
+  if(st!=="pick")return;
+  used.add(L);
+  const n=[...cur.t].filter(c=>nrm(c)===L).length;
+  if(n){
+    score+=val*n;say("¡Sí! Hay "+n+(n>1?" letras":" letra")+": +"+val*n+" puntos.");sfx("ok");
+    if(solved())finish(true);else st="spin";
+  }else{
+    errors++;sfx("bad");
+    if(errors>=MAXE)finish(false);else{say("Esa no está. Gira otra vez.");st="spin"}
+  }
+  render();
+}
+function hint(){
+  if(st!=="spin"&&st!=="pick")return;
+  const un=[...new Set([...cur.t].filter(isL).map(nrm))].filter(L=>!used.has(L));
+  if(!un.length)return;
+  used.add(pick(un));
+  if(solved())finish(true);else{say("Te he descubierto una letra.");sfx("ok")}
+  render();
+}
+$("kb").addEventListener("click",e=>{const b=e.target.closest(".k");if(b&&!b.disabled)choose(b.dataset.l)});
+$("spinBtn").addEventListener("click",spin);
+$("nextBtn").addEventListener("click",newPhrase);
+$("skipBtn").addEventListener("click",()=>{if(st!=="spinning")newPhrase()});
+$("hintBtn").addEventListener("click",hint);
+document.addEventListener("keydown",e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(/^[a-zñA-ZÑ]$/.test(e.key))choose(e.key.toUpperCase());
+});
+/* Sonido */
+let ac=null,master=null,mTimer=null,beat=0,musicOn=true;
+try{if(localStorage.getItem("musica")==="no")musicOn=false}catch(e){}
+const MEL=[261.63,293.66,329.63,392,440,523.25],PAD=[[130.81,196,329.63],[110,164.81,261.63],[174.61,261.63,440],[98,196,293.66]];
+function tone(f,t,d,v,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.08);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.1)}
+function tick(){const t=ac.currentTime+.05;if(beat%4===0)PAD[(beat/4|0)%4].forEach(f=>tone(f,t,3.4,.035,"triangle"));if(Math.random()<.65)tone(MEL[Math.random()*MEL.length|0],t,1.8,.05,"sine");beat++}
+function musicStart(){if(!musicOn)return;if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();master=ac.createGain();master.gain.value=.6;master.connect(ac.destination)}ac.resume();clearInterval(mTimer);tick();mTimer=setInterval(tick,750)}
+function musicStop(){clearInterval(mTimer);mTimer=null;if(ac)ac.suspend()}
+function sfx(k){if(!ac||!musicOn)return;ac.resume();const t=ac.currentTime+.02;if(k==="ok")[523.25,659.25,783.99].forEach((f,i)=>tone(f,t+i*.09,.5,.09,"sine"));else if(k==="bad"){tone(220,t,.28,.07,"triangle");tone(185,t+.12,.35,.07,"triangle")}else if(k==="win")[523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,t+i*.14,.8,.09,"sine"));else tone(440,t,.12,.04,"sine")}
+function musicLabel(){$("musicBtn").textContent=musicOn?"🎵 Sonido: sí":"🔇 Sonido: no"}
+$("musicBtn").addEventListener("click",()=>{musicOn=!musicOn;try{localStorage.setItem("musica",musicOn?"si":"no")}catch(e){}musicLabel();musicOn?musicStart():musicStop()});
+document.addEventListener("pointerdown",()=>{if(musicOn&&!mTimer)musicStart()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){if(mTimer){clearInterval(mTimer);mTimer=null;if(ac)ac.suspend()}}else if(musicOn&&ac)musicStart()});
+musicLabel();
+newPhrase();
+</script>
+</body>
+</html>
