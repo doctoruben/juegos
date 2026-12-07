@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pintar</title>
+<style>
+:root{--bg:#fffbe6;--fg:#33280a;--card:#fff;--line:#f1e2a6;--acc:#9c36b5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1f1b0d;--fg:#fbf3d2;--card:#2c2714;--line:#544a22;--acc:#ae3ec9;color-scheme:dark}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;padding:10px 10px 28px;min-height:100vh;-webkit-user-select:none;user-select:none}
+h1{font-size:1.5rem;margin:0 0 8px}
+[hidden]{display:none!important}
+#gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;width:min(96vw,640px)}
+.thumb{background:#fff;border:3px solid var(--line);border-radius:16px;padding:6px;aspect-ratio:1}
+.thumb img{width:100%;height:100%;object-fit:contain;display:block}
+#canvas{width:min(96vw,560px,58vh);aspect-ratio:1;background:#fff;border:3px solid var(--line);border-radius:14px;touch-action:manipulation;display:block}
+#palette{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;width:min(96vw,420px);margin:10px 0}
+.col{aspect-ratio:1;border-radius:50%;border:3px solid rgba(0,0,0,.2);padding:0;font-size:1.3rem}
+.col.on{border:5px solid var(--fg);transform:scale(1.15)}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:14px;padding:10px 14px;font-size:1.1rem;font-weight:700;min-height:52px}
+.btn:disabled{opacity:.4}
+.credit{font-size:.8rem;opacity:.7;text-align:center;margin-top:12px;max-width:420px}
+.credit a{color:inherit}
+</style>
+<link rel="manifest" href="manifest-pintar.webmanifest"><link rel="icon" type="image/png" href="icons/pintar-192.png"><link rel="apple-touch-icon" href="icons/pintar.png"><meta name="theme-color" content="#9c36b5"><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></head>
+<body>
+<a href="index.html" style="align-self:flex-start;font-size:1.05rem;font-weight:700;color:inherit;opacity:.75;text-decoration:none;padding:6px 4px 2px">← Mis juegos</a>
+<h1>🎨 Pintar</h1>
+<div id="pick">
+  <div class="row"><button class="btn" id="fileBtn">📁 Abrir otra imagen</button></div>
+  <input type="file" id="file" accept="image/*" hidden>
+  <div id="gallery"></div>
+  <p class="credit">Dibujos adaptados de <a href="https://openmoji.org">OpenMoji</a>, licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es">CC BY-SA 4.0</a>.</p>
+</div>
+<div id="paint" hidden style="display:flex;flex-direction:column;align-items:center">
+  <canvas id="canvas" width="900" height="900" aria-label="Dibujo para colorear"></canvas>
+  <div id="palette"></div>
+  <div class="row">
+    <button class="btn" id="backBtn">🖼️ Dibujos</button>
+    <button class="btn" id="undoBtn">↩️ Deshacer</button>
+    <button class="btn" id="clearBtn">🧽 Limpiar</button>
+    <button class="btn" id="saveBtn">💾 Guardar</button>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const IDS="1F436 1F431 1F430 1F43B 1F981 1F418 1F422 1F427 1F989 1F416 1F404 1F434 1F984 1F433 1F420 1F419 1F980 1F98B 1F41D 1F41E 1F33B 1F337 1F333 1F344 1F308 1F3E0 1F3F0 1F697 1F682 1F69C 1F680 2708 26F5 1F681 1F34E 1F353 1F349 1F366 1F9C1 1F382 1F388 1FA81 1F9F8 26C4".split(" ");
+const COLORS=[["#e03131","Rojo"],["#ff8787","Coral"],["#f783ac","Rosa"],["#ff922b","Naranja"],["#ffd43b","Amarillo"],["#ffc9a8","Piel"],["#8ce99a","Verde claro"],["#2f9e44","Verde"],["#66d9e8","Celeste"],["#1c7ed6","Azul"],["#364fc7","Azul oscuro"],["#9c36b5","Morado"],["#d0bfff","Lila"],["#8d5524","Marrón"],["#c68642","Canela"],["#adb5bd","Gris"],["#212529","Negro"],["#ffffff","Borrar"]];
+const N=900,cv=$("canvas"),ctx=cv.getContext("2d");
+const mk=()=>{const c=document.createElement("canvas");c.width=c.height=N;return c};
+const paint=mk(),pg=paint.getContext("2d",{willReadFrequently:true}),lines=mk(),lg=lines.getContext("2d",{willReadFrequently:true});
+let color=COLORS[0][0],wall=null,undo=[],key=null,ac=null;
+function white(g){g.fillStyle="#fff";g.fillRect(0,0,N,N)}
+function show(){ctx.globalCompositeOperation="source-over";ctx.drawImage(paint,0,0);ctx.globalCompositeOperation="multiply";ctx.drawImage(lines,0,0);$("undoBtn").disabled=!undo.length}
+function keep(){if(key)try{localStorage.setItem(key,paint.toDataURL())}catch(e){}}
+function open(src,id){
+  const img=new Image();
+  img.onload=()=>{
+    white(lg);white(pg);
+    const s=Math.min(N/img.width,N/img.height),w=img.width*s,h=img.height*s;
+    lg.drawImage(img,(N-w)/2,(N-h)/2,w,h);
+    const d=lg.getImageData(0,0,N,N).data;
+    wall=new Uint8Array(N*N);
+    for(let i=0;i<N*N;i++)wall[i]=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11<128?1:0;
+    undo=[];key=id?"pintar-"+id:null;
+    $("pick").hidden=true;$("paint").hidden=false;show();scrollTo(0,0);
+    let saved=null;try{saved=key&&localStorage.getItem(key)}catch(e){}
+    if(saved){const p=new Image(),k=key;p.onload=()=>{if(k===key){pg.drawImage(p,0,0);show()}};p.src=saved}
+  };
+  img.onerror=()=>alert("No se ha podido abrir esa imagen.");
+  img.src=src;
+}
+function fill(x,y){
+  const start=y*N+x;
+  if(wall[start])return;
+  const seen=new Uint8Array(N*N),stack=[start],area=[];
+  seen[start]=1;
+  while(stack.length){
+    const i=stack.pop(),cx=i%N;area.push(i);
+    for(const j of [cx>0?i-1:-1,cx<N-1?i+1:-1,i-N,i+N]){
+      if(j<0||j>=N*N||seen[j]||wall[j])continue;
+      seen[j]=1;stack.push(j);
+    }
+  }
+  /* se mete un poco bajo la línea para no dejar bordes blancos */
+  let edge=area;
+  for(let k=0;k<3;k++){
+    const more=[];
+    for(const i of edge)for(const j of [i-1,i+1,i-N,i+N])if(j>=0&&j<N*N&&wall[j]&&!seen[j]){seen[j]=1;more.push(j);area.push(j)}
+    edge=more;
+  }
+  const img=pg.getImageData(0,0,N,N),d=img.data;
+  const c=[1,3,5].map(p=>parseInt(color.slice(p,p+2),16));
+  if(d[start*4]===c[0]&&d[start*4+1]===c[1]&&d[start*4+2]===c[2])return;
+  undo.push(pg.getImageData(0,0,N,N));if(undo.length>12)undo.shift();
+  for(const i of area){d[i*4]=c[0];d[i*4+1]=c[1];d[i*4+2]=c[2];d[i*4+3]=255}
+  pg.putImageData(img,0,0);pop();show();keep();
+}
+function pop(){
+  const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
+  try{if(localStorage.getItem("musica")==="no")return}catch(e){}
+  if(!ac)ac=new A();ac.resume();
+  const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(400,t);o.frequency.exponentialRampToValueAtTime(800,t+.1);g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.16);
+}
+cv.addEventListener("click",e=>{
+  const r=cv.getBoundingClientRect();
+  const x=Math.floor((e.clientX-r.left-cv.clientLeft)*N/cv.clientWidth),y=Math.floor((e.clientY-r.top-cv.clientTop)*N/cv.clientHeight);
+  if(x>=0&&y>=0&&x<N&&y<N)fill(x,y);
+});
+COLORS.forEach(([c,name],i)=>{
+  const b=document.createElement("button");
+  b.className="col"+(i?"":" on");b.style.background=c;b.setAttribute("aria-label",name);
+  if(name==="Borrar")b.textContent="🧽";
+  b.onclick=()=>{color=c;document.querySelectorAll(".col").forEach(x=>x.classList.toggle("on",x===b))};
+  $("palette").appendChild(b);
+});
+IDS.forEach((id,i)=>{
+  const b=document.createElement("button");
+  b.className="thumb";b.setAttribute("aria-label","Dibujo "+(i+1));
+  b.innerHTML='<img src="dibujos/'+id+'.svg" alt="">';
+  b.onclick=()=>open("dibujos/"+id+".svg",id);
+  $("gallery").appendChild(b);
+});
+$("fileBtn").onclick=()=>$("file").click();
+$("file").onchange=e=>{const f=e.target.files[0];if(f){const r=new FileReader();r.onload=()=>open(r.result,null);r.readAsDataURL(f)}e.target.value=""};
+$("backBtn").onclick=()=>{$("paint").hidden=true;$("pick").hidden=false};
+$("undoBtn").onclick=()=>{const s=undo.pop();if(s){pg.putImageData(s,0,0);show();keep()}};
+$("clearBtn").onclick=()=>{if(!confirm("¿Borrar todos los colores?"))return;undo.push(pg.getImageData(0,0,N,N));white(pg);show();keep()};
+$("saveBtn").onclick=()=>cv.toBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="mi-dibujo.png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)});
+</script>
+</body>
+</html>

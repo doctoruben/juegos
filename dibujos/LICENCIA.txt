@@ -1,0 +1,4 @@
+Dibujos basados en OpenMoji 17.0.0 (https://openmoji.org), proyecto de emojis y iconos libres.
+Licencia: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/deed.es).
+Modificados para colorear: se han quitado los colores y se han contorneado las zonas.
+Estas versiones modificadas se comparten con la misma licencia.
