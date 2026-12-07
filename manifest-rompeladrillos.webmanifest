@@ -1,0 +1,22 @@
+{
+ "name": "Rompeladrillos",
+ "short_name": "Ladrillos",
+ "start_url": "rompeladrillos.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#ffffff",
+ "theme_color": "#364fc7",
+ "icons": [
+  {
+   "src": "icons/rompeladrillos-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/rompeladrillos.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

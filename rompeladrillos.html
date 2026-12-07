@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rompeladrillos</title>
+<style>
+:root{--bg:#f3f4f8;--fg:#1b1f33;--card:#fff;--line:#cfd3e6;--acc:#364fc7;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11131f;--fg:#e9ebf7;--card:#1b1e30;--line:#363b5c;--acc:#4c6ef5;color-scheme:dark}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;padding:14px 10px 28px;min-height:100vh;-webkit-user-select:none;user-select:none}
+h1{font-size:1.6rem;margin:2px 0}
+.help{font-size:1.1rem;text-align:center;max-width:430px;margin:2px 0 6px;line-height:1.35}
+.stats{font-size:1.2rem;font-weight:700;margin-bottom:8px;text-align:center}
+#game{width:min(94vw,420px,48vh);aspect-ratio:3/4;background:#161a2e;border:3px solid var(--line);border-radius:14px;touch-action:none;display:block}
+#msg{font-size:1.25rem;font-weight:700;min-height:2.4em;display:flex;align-items:center;text-align:center;margin:4px 0;max-width:430px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:14px;padding:12px 18px;font-size:1.15rem;font-weight:700;min-height:54px}
+.btn.alt{background:var(--card);color:var(--fg);border:3px solid var(--line);padding:12px 10px}
+.btn.alt.on{border-color:var(--acc)}
+#playBtn{font-size:1.4rem;min-height:64px;padding:14px 40px;background:#2b7a37}
+</style>
+<link rel="manifest" href="manifest-rompeladrillos.webmanifest"><link rel="icon" type="image/png" href="icons/rompeladrillos-192.png"><link rel="apple-touch-icon" href="icons/rompeladrillos.png"><meta name="theme-color" content="#364fc7"><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></head>
+<body>
+<a href="index.html" style="align-self:flex-start;font-size:1.05rem;font-weight:700;color:inherit;opacity:.75;text-decoration:none;padding:6px 4px 2px">← Mis juegos</a>
+<h1>Rompeladrillos</h1>
+<p class="help">Desliza el dedo para mover la barra y no dejes caer la pelota.</p>
+<div class="stats" id="stats"></div>
+<canvas id="game" width="600" height="800" aria-label="Tablero del juego"></canvas>
+<div id="msg" aria-live="polite"></div>
+<div class="row"><button class="btn" id="playBtn">Empezar</button></div>
+<div class="row"><button class="btn alt on" data-s="260">Despacio</button><button class="btn alt" data-s="360">Normal</button><button class="btn alt" data-s="480">Rápido</button></div>
+<div class="row"><button class="btn" id="newBtn">Nueva partida</button><button class="btn" id="soundBtn"></button></div>
+<script>
+const $=id=>document.getElementById(id);
+const say=t=>{$("msg").textContent=t};
+const cv=$("game"),g=cv.getContext("2d");
+const W=600,H=800,R=16,PW=180,PH=26,PY=730,LIVES=5;
+const COL=["#ff6b6b","#ffa94d","#ffd43b","#69db7c","#4dabf7","#b197fc"];
+let speed=260,level=1,lives=LIVES,score=0,bricks=[],px=W/2,ball={x:0,y:0,vx:0,vy:0},state="ready",raf=0,last=0,sound=true,ac=null;
+try{sound=localStorage.getItem("musica")!=="no"}catch(e){}
+function audio(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(A)ac=new A()}if(ac)ac.resume()}
+function tone(f,d,delay){if(!sound||!ac)return;const t=ac.currentTime+.01+(delay||0),o=ac.createOscillator(),v=ac.createGain();o.type="triangle";o.frequency.value=f;v.gain.setValueAtTime(.0001,t);v.gain.linearRampToValueAtTime(.15,t+.02);v.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(v);v.connect(ac.destination);o.start(t);o.stop(t+d+.05)}
+function wall(){
+  bricks=[];
+  const rows=Math.min(2+level,6);
+  for(let r=0;r<rows;r++)for(let c=0;c<5;c++)bricks.push({x:14+c*115,y:60+r*52,w:112,h:44,c:COL[r]});
+}
+function rest(){ball={x:px,y:PY-R-1,vx:0,vy:0}}
+function ui(){
+  $("stats").textContent="Nivel "+level+" · Puntos: "+score+" · Pelotas: "+lives;
+  $("playBtn").textContent=state==="play"?"Pausa":state==="paused"?"Seguir":state==="over"?"Jugar otra vez":"Empezar";
+}
+function draw(){
+  g.clearRect(0,0,W,H);
+  for(const b of bricks){g.fillStyle=b.c;g.fillRect(b.x,b.y,b.w,b.h)}
+  g.fillStyle="#fff";g.fillRect(px-PW/2,PY,PW,PH);
+  g.beginPath();g.arc(ball.x,ball.y,R,0,7);g.fillStyle="#ffe066";g.fill();
+}
+function step(dt){
+  const b=ball;
+  b.x+=b.vx*dt;b.y+=b.vy*dt;
+  if(b.x<R){b.x=R;b.vx=Math.abs(b.vx)}
+  if(b.x>W-R){b.x=W-R;b.vx=-Math.abs(b.vx)}
+  if(b.y<R){b.y=R;b.vy=Math.abs(b.vy)}
+  if(b.vy>0&&b.y+R>=PY&&b.y<=PY+PH/2&&Math.abs(b.x-px)<=PW/2+R){
+    const a=Math.max(-1,Math.min(1,(b.x-px)/(PW/2)))*1.0;
+    b.vx=speed*Math.sin(a);b.vy=-speed*Math.cos(a);b.y=PY-R;tone(330,.12);
+  }
+  for(let i=0;i<bricks.length;i++){
+    const k=bricks[i],nx=Math.max(k.x,Math.min(b.x,k.x+k.w)),ny=Math.max(k.y,Math.min(b.y,k.y+k.h));
+    if((b.x-nx)**2+(b.y-ny)**2>R*R)continue;
+    if(nx===b.x)b.vy=b.y<k.y+k.h/2?-Math.abs(b.vy):Math.abs(b.vy);
+    else b.vx=b.x<k.x+k.w/2?-Math.abs(b.vx):Math.abs(b.vx);
+    bricks.splice(i,1);score++;tone(523+Math.random()*260,.18);ui();
+    break;
+  }
+  if(!bricks.length){
+    level++;state="ready";wall();rest();say("🎉 ¡Muro completado! Pulsa Empezar.");[523,659,784,1047].forEach((f,i)=>tone(f,.6,i*.14));ui();
+  }else if(b.y>H+R){
+    lives--;tone(180,.4);rest();
+    if(lives){state="ready";say("No pasa nada. Pulsa Empezar.")}
+    else{state="over";say("Fin. Has roto "+score+" ladrillos. ¡Muy bien!")}
+    ui();
+  }
+}
+function loop(t){
+  if(state!=="play")return;
+  let dt=Math.min(.05,(t-last)/1000||0);last=t;
+  while(dt>0&&state==="play"){const d=Math.min(dt,.008);step(d);dt-=d}
+  draw();
+  if(state==="play")raf=requestAnimationFrame(loop);
+}
+function run(){state="play";say("");ui();cancelAnimationFrame(raf);last=performance.now();raf=requestAnimationFrame(loop)}
+function pause(){if(state!=="play")return;state="paused";cancelAnimationFrame(raf);say("En pausa");ui()}
+function play(){
+  audio();
+  if(state==="play"){pause();return}
+  if(state==="over")newGame();
+  if(state==="ready"){const a=(Math.random()<.5?-1:1)*.5;ball.vx=speed*Math.sin(a);ball.vy=-speed*Math.cos(a)}
+  run();
+}
+function newGame(){cancelAnimationFrame(raf);level=1;lives=LIVES;score=0;state="ready";px=W/2;wall();rest();say("Pulsa Empezar");ui();draw()}
+function move(x){
+  px=Math.max(PW/2,Math.min(W-PW/2,x));
+  if(state==="ready"){ball.x=px}
+  if(state!=="play")draw();
+}
+function point(e){const r=cv.getBoundingClientRect();move((e.clientX-r.left-cv.clientLeft)*W/cv.clientWidth)}
+cv.addEventListener("pointerdown",e=>{audio();cv.setPointerCapture(e.pointerId);if(state!=="over")point(e)});
+cv.addEventListener("pointermove",e=>{if(state!=="over")point(e)});
+document.addEventListener("keydown",e=>{if(e.key==="ArrowLeft")move(px-40);if(e.key==="ArrowRight")move(px+40)});
+$("playBtn").addEventListener("click",play);
+$("newBtn").addEventListener("click",newGame);
+document.querySelectorAll("[data-s]").forEach(b=>b.addEventListener("click",()=>{
+  const old=speed;speed=+b.dataset.s;ball.vx*=speed/old;ball.vy*=speed/old;
+  document.querySelectorAll("[data-s]").forEach(x=>x.classList.toggle("on",x===b));
+}));
+function soundLabel(){$("soundBtn").textContent=sound?"🎵 Sonido: sí":"🔇 Sonido: no"}
+$("soundBtn").addEventListener("click",()=>{sound=!sound;try{localStorage.setItem("musica",sound?"si":"no")}catch(e){}audio();soundLabel()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()});
+soundLabel();newGame();
+</script>
+</body>
+</html>
