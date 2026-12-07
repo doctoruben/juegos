@@ -1,0 +1,22 @@
+{
+ "name": "Verdadero o falso",
+ "short_name": "V o F",
+ "start_url": "verdadero-o-falso.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#ffffff",
+ "theme_color": "#0b7285",
+ "icons": [
+  {
+   "src": "icons/verdadero-o-falso-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/verdadero-o-falso.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}
