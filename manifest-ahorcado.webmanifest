@@ -1,0 +1,22 @@
+{
+ "name": "Ahorcado",
+ "short_name": "Ahorcado",
+ "start_url": "ahorcado.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#ffffff",
+ "theme_color": "#495057",
+ "icons": [
+  {
+   "src": "icons/ahorcado-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/ahorcado.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

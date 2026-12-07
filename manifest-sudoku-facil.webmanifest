@@ -1,0 +1,22 @@
+{
+ "name": "Sudoku fácil",
+ "short_name": "Sudoku fácil",
+ "start_url": "sudoku-facil.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#ffffff",
+ "theme_color": "#7048c8",
+ "icons": [
+  {
+   "src": "icons/sudoku-facil-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/sudoku-facil.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ahorcado</title>
+<style>
+:root{--bg:#fff7e6;--fg:#2b2110;--card:#fff;--line:#f0dcae;--acc:#e67700;--ok:#2f9e44;--no:#ffc9c9;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1e1708;--fg:#f8eedb;--card:#2b2111;--line:#4d3b18;--acc:#ffa94d;--ok:#51cf66;--no:#6b2a2a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1e1708;--fg:#f8eedb;--card:#2b2111;--line:#4d3b18;--acc:#ffa94d;--ok:#51cf66;--no:#6b2a2a;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;padding:14px 10px 28px;min-height:100vh;-webkit-user-select:none;user-select:none}
+h1{font-size:1.7rem;margin:4px 0}
+.help{font-size:1.1rem;text-align:center;max-width:430px;margin:2px 0 6px;line-height:1.35}
+#hearts{font-size:1.7rem;letter-spacing:2px;margin:4px 0}
+#pic{font-size:5.2rem;line-height:1.1}
+#cat{font-size:1.2rem;font-weight:700;color:var(--acc);margin:4px 0 8px;text-align:center}
+#word{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:min(94vw,440px);margin-bottom:6px}
+.s{width:1.35em;height:1.6em;font-size:min(7.2vw,32px);font-weight:800;display:flex;align-items:center;justify-content:center;border-bottom:4px solid var(--fg)}
+.s.lost{color:#e03131}
+#msg{font-size:1.25rem;font-weight:700;color:var(--acc);min-height:2.6em;text-align:center;margin:6px 0;max-width:430px}
+#kb{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;width:min(94vw,440px);margin-bottom:12px}
+.k{height:58px;font-size:1.5rem;font-weight:800;border:3px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);padding:0}
+.k.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.k.no{background:var(--no);border-color:var(--no);opacity:.6}
+.k:disabled{cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:14px;padding:12px 18px;font-size:1.15rem;font-weight:700;min-height:54px}
+.btn.alt{background:var(--card);color:var(--fg);border:3px solid var(--line)}
+.btn.alt.on{border-color:var(--acc)}
+</style>
+<link rel="manifest" href="manifest-ahorcado.webmanifest"><link rel="icon" type="image/png" href="icons/ahorcado-192.png"><link rel="apple-touch-icon" href="icons/ahorcado.png"><meta name="theme-color" content="#495057"><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></head>
+<body>
+<a href="index.html" style="align-self:flex-start;font-size:1.05rem;font-weight:700;color:inherit;opacity:.75;text-decoration:none;padding:6px 4px 2px">← Mis juegos</a>
+<h1>Ahorcado</h1>
+<p class="help">Adivina la palabra letra a letra. Cada fallo gasta un corazón, pero hay de sobra.</p>
+<div id="hearts"></div>
+<div id="cat"></div>
+<div id="word"></div>
+<div id="msg"></div>
+<div id="kb"></div>
+<div class="row"><button class="btn" id="hintBtn">Pista</button><button class="btn" id="newBtn">Nueva palabra</button></div>
+<div class="row"><button class="btn" id="musicBtn">🎵 Sonido: sí</button></div>
+<script>
+const DATA=`Es un animal|Abeja 🐝,Águila 🦅,Araña 🕷️,Ballena 🐋,Búho 🦉,Caballo 🐴,Cerdo 🐷,Conejo 🐰,Cocodrilo 🐊,Camello 🐪,Cangrejo 🦀,Canguro 🦘,Delfín 🐬,Elefante 🐘,Erizo 🦔,Escorpión 🦂,Foca 🦭,Flamenco 🦩,Gato 🐱,Gallina 🐔,Gorila 🦍,Gusano 🐛,Hormiga 🐜,Hipopótamo 🦛,Iguana 🦎,Jirafa 🦒,Jabalí 🐗,Koala 🐨,León 🦁,Lobo 🐺,Loro 🦜,Langosta 🦞,Mono 🐒,Mosca 🪰,Murciélago 🦇,Mariposa 🦋,Oso 🐻,Oveja 🐑,Perro 🐶,Pato 🦆,Pingüino 🐧,Pulpo 🐙,Pájaro 🐦,Pavo 🦃,Rana 🐸,Ratón 🐭,Rinoceronte 🦏,Serpiente 🐍,Tigre 🐅,Tortuga 🐢,Tiburón 🦈,Toro 🐂,Vaca 🐄,Zorro 🦊
+Es una fruta|Aguacate 🥑,Banana 🍌,Cereza 🍒,Coco 🥥,Fresa 🍓,Kiwi 🥝,Limón 🍋,Manzana 🍎,Melón 🍈,Mango 🥭,Naranja 🍊,Pera 🍐,Piña 🍍,Sandía 🍉,Uvas 🍇
+Es una verdura|Berenjena 🍆,Brócoli 🥦,Cebolla 🧅,Calabaza 🎃,Maíz 🌽,Patata 🥔,Pepino 🥒,Pimiento 🫑,Tomate 🍅,Zanahoria 🥕,Lechuga 🥬
+Es una comida o bebida|Pizza 🍕,Hamburguesa 🍔,Helado 🍦,Huevo 🥚,Queso 🧀,Galleta 🍪,Chocolate 🍫,Miel 🍯,Pastel 🎂,Tarta 🍰,Leche 🥛,Bocadillo 🥪,Ensalada 🥗,Salchicha 🌭,Zumo 🧃,Vino 🍷,Fideos 🍜,Mantequilla 🧈,Donut 🍩,Carne 🥩
+Es un objeto|Reloj ⌚,Regalo 🎁,Llave 🔑,Libro 📖,Lupa 🔍,Martillo 🔨,Maleta 🧳,Mochila 🎒,Paraguas ☂️,Puerta 🚪,Silla 🪑,Sofá 🛋️,Tijeras ✂️,Teléfono 📞,Televisión 📺,Teclado ⌨️,Tenedor 🍴,Cuchara 🥄,Cuchillo 🔪,Escoba 🧹,Escalera 🪜,Gafas 👓,Globo 🎈,Bombilla 💡,Botella 🍾,Cámara 📷,Radio 📻,Ordenador 💻,Vela 🕯️,Imán 🧲,Jabón 🧼,Juguete 🧸,Sartén 🍳,Dado 🎲,Anillo 💍,Ancla ⚓
+Es una prenda de vestir|Camisa 👕,Calcetín 🧦,Corbata 👔,Gorra 🧢,Guantes 🧤,Bufanda 🧣,Bota 👢,Abrigo 🧥,Vestido 👗,Pantalón 👖,Sombrero 👒,Zapato 👞
+Es un medio de transporte|Avión ✈️,Autobús 🚌,Ambulancia 🚑,Barco 🚢,Bicicleta 🚲,Coche 🚗,Camión 🚚,Cohete 🚀,Helicóptero 🚁,Moto 🏍️,Metro 🚇,Tren 🚂,Tractor 🚜,Taxi 🚕,Velero ⛵
+Es un lugar o un edificio|Casa 🏠,Castillo 🏰,Escuela 🏫,Fábrica 🏭,Hospital 🏥,Hotel 🏨,Iglesia ⛪,Puente 🌉,Teatro 🎭,Torre 🗼
+Es algo de la naturaleza|Árbol 🌳,Flor 🌸,Fuego 🔥,Luna 🌙,Nube ☁️,Nieve ❄️,Rosa 🌹,Volcán 🌋,Viento 💨,Montaña ⛰️,Playa 🏖️,Tulipán 🌷,Tormenta ⛈️,Estrella ⭐,Hielo 🧊,Piedra 🪨,Isla 🏝️,Desierto 🏜️,Lluvia 🌧️,Hoja 🍃
+Es una parte del cuerpo|Mano ✋,Nariz 👃,Oreja 👂,Diente 🦷,Lengua 👅,Boca 👄,Corazón ❤️
+Es un instrumento musical|Guitarra 🎸,Piano 🎹,Violín 🎻,Trompeta 🎺,Tambor 🥁,Saxofón 🎷`;
+const $=id=>document.getElementById(id);
+const say=t=>{$("msg").textContent=t};
+const pick=a=>a[Math.random()*a.length|0];
+const W=[];
+DATA.split("\n").forEach(l=>{const [cat,list]=l.split("|");list.split(",").forEach(t=>{const [w,e]=t.trim().split(" ");W.push({w,e,cat})})});
+const nrm=c=>{const u=c.toUpperCase();return u==="Ñ"?"Ñ":u.normalize("NFD").replace(/[\u0300-\u036f]/g,"")};
+const MAXW=8,KEYS=[..."ABCDEFGHIJKLMNÑOPQRSTUVWXYZ"];
+let cur=null,guessed=new Set(),wrong=0,st="play",withPic=true,seen=[];
+try{seen=JSON.parse(localStorage.getItem("ah-seen")||"[]")}catch(e){}
+function newWord(){
+  let free=W.filter(x=>!seen.includes(x.w));
+  if(!free.length){seen=[];free=W}
+  cur=pick(free);seen.push(cur.w);
+  try{localStorage.setItem("ah-seen",JSON.stringify(seen))}catch(e){}
+  guessed=new Set();wrong=0;st="play";say("");render();
+}
+function render(){
+  $("cat").textContent=cur.cat+" · "+cur.w.length+" letras";
+  $("hearts").textContent="❤️".repeat(MAXW-wrong)+"🤍".repeat(wrong);
+  $("word").innerHTML=[...cur.w].map(c=>{
+    const shown=guessed.has(nrm(c));
+    return `<span class="s${!shown&&st==="lose"?" lost":""}">${shown||st==="lose"?c.toUpperCase():""}</span>`;
+  }).join("");
+  const letters=new Set([...cur.w].map(nrm));
+  $("kb").innerHTML=KEYS.map(L=>{
+    const used=guessed.has(L);
+    return `<button class="k${used?(letters.has(L)?" ok":" no"):""}" data-l="${L}"${used||st!=="play"?" disabled":""}>${L}</button>`;
+  }).join("");
+}
+function allIn(){return [...cur.w].every(c=>guessed.has(nrm(c)))}
+function guess(L){
+  if(st!=="play"||guessed.has(L))return;
+  guessed.add(L);
+  if([...cur.w].some(c=>nrm(c)===L)){
+    if(allIn()){st="win";say("¡Muy bien! Era "+cur.w.toUpperCase()+".");sfx("win")}
+    else{say("¡Esa está!");sfx("ok")}
+  }else{
+    wrong++;sfx("bad");
+    if(wrong>=MAXW){st="lose";say("No pasa nada. La palabra era "+cur.w.toUpperCase()+".")}
+    else say("Esa no está. Prueba con otra.");
+  }
+  render();
+}
+function hint(){
+  if(st!=="play")return;
+  const un=[...new Set([...cur.w].map(nrm))].filter(L=>!guessed.has(L));
+  if(!un.length)return;
+  guessed.add(pick(un));
+  if(allIn()){st="win";say("¡Muy bien! Era "+cur.w.toUpperCase()+".");sfx("win")}
+  else{say("Te he descubierto una letra.");sfx("ok")}
+  render();
+}
+$("kb").addEventListener("click",e=>{const b=e.target.closest(".k");if(b&&!b.disabled)guess(b.dataset.l)});
+$("hintBtn").addEventListener("click",hint);
+$("newBtn").addEventListener("click",newWord);
+document.querySelectorAll("[data-p]").forEach(b=>b.addEventListener("click",()=>{
+  withPic=b.dataset.p==="1";
+  document.querySelectorAll("[data-p]").forEach(x=>x.classList.toggle("on",x===b));
+  render();
+}));
+document.addEventListener("keydown",e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(/^[a-zñA-ZÑ]$/.test(e.key))guess(e.key.toUpperCase());
+});
+/* Sonido */
+let ac=null,master=null,mTimer=null,beat=0,musicOn=true;
+try{if(localStorage.getItem("musica")==="no")musicOn=false}catch(e){}
+const MEL=[261.63,293.66,329.63,392,440,523.25],PAD=[[130.81,196,329.63],[110,164.81,261.63],[174.61,261.63,440],[98,196,293.66]];
+function tone(f,t,d,v,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.08);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.1)}
+function tick(){const t=ac.currentTime+.05;if(beat%4===0)PAD[(beat/4|0)%4].forEach(f=>tone(f,t,3.4,.035,"triangle"));if(Math.random()<.65)tone(MEL[Math.random()*MEL.length|0],t,1.8,.05,"sine");beat++}
+function musicStart(){if(!musicOn)return;if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();master=ac.createGain();master.gain.value=.6;master.connect(ac.destination)}ac.resume();clearInterval(mTimer);tick();mTimer=setInterval(tick,750)}
+function musicStop(){clearInterval(mTimer);mTimer=null;if(ac)ac.suspend()}
+function sfx(k){if(!ac||!musicOn)return;ac.resume();const t=ac.currentTime+.02;if(k==="ok")[523.25,659.25,783.99].forEach((f,i)=>tone(f,t+i*.09,.5,.09,"sine"));else if(k==="bad"){tone(220,t,.28,.07,"triangle");tone(185,t+.12,.35,.07,"triangle")}else if(k==="win")[523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,t+i*.14,.8,.09,"sine"));else tone(440,t,.12,.04,"sine")}
+function musicLabel(){$("musicBtn").textContent=musicOn?"🎵 Sonido: sí":"🔇 Sonido: no"}
+$("musicBtn").addEventListener("click",()=>{musicOn=!musicOn;try{localStorage.setItem("musica",musicOn?"si":"no")}catch(e){}musicLabel();musicOn?musicStart():musicStop()});
+document.addEventListener("pointerdown",()=>{if(musicOn&&!mTimer)musicStart()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){if(mTimer){clearInterval(mTimer);mTimer=null;if(ac)ac.suspend()}}else if(musicOn&&ac)musicStart()});
+musicLabel();
+newWord();
+</script>
+</body>
+</html>

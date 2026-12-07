@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Memoria</title>
+<style>
+:root{--bg:#eef6f0;--fg:#1d2a22;--card:#fff;--line:#cfe0d3;--acc:#2b8a5b;--tile:#fffdf8;--back:#9fd3b4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a16;--fg:#e9f2ec;--card:#1d261f;--line:#34443a;--acc:#4cc38a;--tile:#2a362d;--back:#2f5a43;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141a16;--fg:#e9f2ec;--card:#1d261f;--line:#34443a;--acc:#4cc38a;--tile:#2a362d;--back:#2f5a43;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;padding:14px 10px 28px;min-height:100vh;-webkit-user-select:none;user-select:none}
+h1{font-size:1.7rem;margin:4px 0}
+.help{font-size:1.15rem;text-align:center;max-width:420px;margin:2px 0 10px;line-height:1.35}
+.stats{display:flex;gap:22px;font-size:1.3rem;font-weight:700;margin-bottom:10px}
+#grid{display:grid;gap:8px;width:min(94vw,440px);background:var(--card);border:2px solid var(--line);border-radius:16px;padding:10px}
+.k{aspect-ratio:1;line-height:1;font-size:inherit;border:3px solid var(--line);background:var(--back);border-radius:14px;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.k.up,.k.ok{background:var(--tile)}
+.k.up{border-color:var(--acc)}
+.k.ok{border-color:#2f9e44}
+#msg{font-size:1.2rem;font-weight:700;color:var(--acc);min-height:2.6em;text-align:center;margin:12px 0 4px;max-width:420px}
+.row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:14px;padding:14px 22px;font-size:1.2rem;font-weight:700;min-height:56px}
+.btn.alt{background:var(--card);color:var(--fg);border:3px solid var(--line)}
+.btn.alt.on{border-color:var(--acc)}
+</style>
+<link rel="manifest" href="manifest-memoria.webmanifest"><link rel="icon" type="image/png" href="icons/memoria-192.png"><link rel="apple-touch-icon" href="icons/memoria.png"><meta name="theme-color" content="#2b8a5b"><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></head>
+<body>
+<a href="index.html" style="align-self:flex-start;font-size:1.05rem;font-weight:700;color:inherit;opacity:.75;text-decoration:none;padding:6px 4px 2px">← Mis juegos</a>
+<h1>Memoria</h1>
+<p class="help">Toca una carta para darle la vuelta y busca su pareja. Sin prisas y sin tiempo.</p>
+<div class="stats"><span>Intentos: <span id="moves">0</span></span><span>Parejas: <span id="pairs">0</span></span></div>
+<div id="grid"></div>
+<div id="msg"></div>
+<div class="row"><button class="btn" id="newBtn">Nueva partida</button><button class="btn" id="musicBtn">🎵 Sonido: sí</button></div>
+<div class="row"><button class="btn alt" data-n="3">Fácil</button><button class="btn alt on" data-n="6">Normal</button><button class="btn alt" data-n="10">Difícil</button></div>
+<script>
+const E=["🐶","🐱","🐟","🐦","🐢","🦋","🐞","🐝","🐘","🦆","🐇","🐑"];
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let pairs=6,cards=[],first=null,busy=false,moves=0,done=0;
+const say=t=>{$("msg").textContent=t};
+function deal(){
+  const s=[...E].sort(()=>Math.random()-.5).slice(0,pairs);
+  cards=[...s,...s].sort(()=>Math.random()-.5).map(v=>({v,up:false,ok:false}));
+  first=null;busy=false;moves=0;done=0;say("");render();
+}
+function render(){
+  const g=$("grid");
+  g.style.gridTemplateColumns="repeat("+(pairs===10?4:3)+",minmax(0,1fr))";
+  g.innerHTML=cards.map((c,i)=>`<button class="k${c.up?" up":""}${c.ok?" ok":""}" data-i="${i}" aria-label="carta">${c.up||c.ok?c.v:"❔"}</button>`).join("");
+  const k0=g.firstElementChild;if(k0)g.style.fontSize=Math.round(k0.clientWidth*0.78)+"px";
+  $("moves").textContent=moves;$("pairs").textContent=done+"/"+pairs;
+}
+async function flip(i){
+  const c=cards[i];
+  if(busy||c.up||c.ok)return;
+  c.up=true;sfx("tap");render();
+  if(first===null){first=i;return}
+  moves++;
+  const a=cards[first],b=c;
+  if(a.v===b.v){
+    a.ok=b.ok=true;a.up=b.up=false;first=null;done++;sfx("ok");render();say("¡Pareja!");
+    if(done===pairs){sfx("win");say("¡Lo conseguiste en "+moves+" intentos!")}
+  }else{
+    busy=true;sfx("bad");say("Casi. Fíjate bien en dónde están.");
+    await sleep(1500);
+    a.up=b.up=false;first=null;busy=false;say("");render();
+  }
+}
+$("grid").addEventListener("click",e=>{const k=e.target.closest(".k");if(k)flip(+k.dataset.i)});
+$("newBtn").addEventListener("click",deal);
+document.querySelectorAll("[data-n]").forEach(b=>b.addEventListener("click",()=>{
+  pairs=+b.dataset.n;
+  document.querySelectorAll("[data-n]").forEach(x=>x.classList.toggle("on",x===b));
+  deal();
+}));
+window.addEventListener("resize",()=>render());
+/* Sonido */
+let ac=null,master=null,mTimer=null,beat=0,musicOn=true;
+try{if(localStorage.getItem("musica")==="no")musicOn=false}catch(e){}
+const MEL=[261.63,293.66,329.63,392,440,523.25],PAD=[[130.81,196,329.63],[110,164.81,261.63],[174.61,261.63,440],[98,196,293.66]];
+function tone(f,t,d,v,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.08);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.1)}
+function tick(){const t=ac.currentTime+.05;if(beat%4===0)PAD[(beat/4|0)%4].forEach(f=>tone(f,t,3.4,.035,"triangle"));if(Math.random()<.65)tone(MEL[Math.random()*MEL.length|0],t,1.8,.05,"sine");beat++}
+function musicStart(){if(!musicOn)return;if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();master=ac.createGain();master.gain.value=.6;master.connect(ac.destination)}ac.resume();clearInterval(mTimer);tick();mTimer=setInterval(tick,750)}
+function musicStop(){clearInterval(mTimer);mTimer=null;if(ac)ac.suspend()}
+function sfx(k){if(!ac||!musicOn)return;ac.resume();const t=ac.currentTime+.02;if(k==="ok")[523.25,659.25,783.99].forEach((f,i)=>tone(f,t+i*.09,.5,.09,"sine"));else if(k==="bad"){tone(220,t,.28,.07,"triangle");tone(185,t+.12,.35,.07,"triangle")}else if(k==="win")[523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,t+i*.14,.8,.09,"sine"));else tone(440,t,.12,.04,"sine")}
+function musicLabel(){$("musicBtn").textContent=musicOn?"🎵 Sonido: sí":"🔇 Sonido: no"}
+$("musicBtn").addEventListener("click",()=>{musicOn=!musicOn;try{localStorage.setItem("musica",musicOn?"si":"no")}catch(e){}musicLabel();musicOn?musicStart():musicStop()});
+document.addEventListener("pointerdown",()=>{if(musicOn&&!mTimer)musicStart()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){if(mTimer){clearInterval(mTimer);mTimer=null;if(ac)ac.suspend()}}else if(musicOn&&ac)musicStart()});
+musicLabel();
+deal();
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+ "name": "Pasapalabra",
+ "short_name": "Pasapalabra",
+ "start_url": "pasapalabra.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#ffffff",
+ "theme_color": "#f08c00",
+ "icons": [
+  {
+   "src": "icons/pasapalabra-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/pasapalabra.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

@@ -1,0 +1,22 @@
+{
+ "name": "Adivina la palabra",
+ "short_name": "Adivina la p",
+ "start_url": "adivina-la-palabra.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#ffffff",
+ "theme_color": "#3b5bdb",
+ "icons": [
+  {
+   "src": "icons/adivina-la-palabra-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/adivina-la-palabra.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

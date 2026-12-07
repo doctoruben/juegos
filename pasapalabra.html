@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pasapalabra</title>
+<style>
+:root{--bg:#eef3ff;--fg:#141c33;--card:#fff;--line:#c5d2f2;--acc:#1c5fd1;--ok:#2f9e44;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1730;--fg:#eaf0ff;--card:#1a2547;--line:#34457a;--acc:#6f9cff;--ok:#51cf66;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1730;--fg:#eaf0ff;--card:#1a2547;--line:#34457a;--acc:#6f9cff;--ok:#51cf66;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;padding:14px 10px 28px;min-height:100vh;-webkit-user-select:none;user-select:none}
+h1{font-size:1.7rem;margin:4px 0}
+.help{font-size:1.1rem;text-align:center;max-width:430px;margin:2px 0 8px;line-height:1.35}
+#ring{position:relative;width:min(92vw,380px);aspect-ratio:1;margin:4px 0 6px}
+.l{position:absolute;width:9%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:min(3.8vw,15px);background:var(--card);border:2px solid var(--line)}
+.l.b{width:11.5%;font-size:min(5vw,20px)}
+.l.cur{background:var(--acc);color:#fff;border-color:var(--acc);transform:translate(-50%,-50%) scale(1.3);z-index:2}
+.l.g{background:var(--ok);color:#fff;border-color:var(--ok)}
+.l.y{background:#f2c230;color:#222;border-color:#f2c230}
+#mid{position:absolute;inset:22%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.15}
+#mid b{font-size:min(14vw,56px);color:var(--ok)}
+#mid span{font-size:1.05rem;font-weight:700}
+#mid small{font-size:.95rem;opacity:.8}
+#q{width:min(94vw,440px);background:var(--card);border:3px solid var(--line);border-radius:16px;padding:14px 12px;text-align:center;margin-bottom:10px}
+#chip{font-size:1.15rem;font-weight:700;color:var(--acc);margin-bottom:6px}
+#chip b{font-size:1.5rem}
+#def{font-size:1.35rem;font-weight:700;line-height:1.3}
+.pic{font-size:4.2rem;line-height:1.1}
+#opts{display:flex;flex-direction:column;gap:10px;width:min(94vw,440px)}
+.o{height:68px;font-size:1.5rem;font-weight:800;border:3px solid var(--line);border-radius:14px;background:var(--card);color:var(--fg);padding:0}
+.o.off{background:#ffc9c9;color:#8a2a2a;opacity:.45}
+.o.right{background:var(--ok);border-color:var(--ok);color:#fff;opacity:1}
+#msg{font-size:1.2rem;font-weight:700;color:var(--acc);min-height:2.6em;text-align:center;margin:10px 0 4px;max-width:430px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:14px;padding:12px 18px;font-size:1.15rem;font-weight:700;min-height:54px}
+.btn.alt{background:var(--card);color:var(--fg);border:3px solid var(--line)}
+.btn.alt.on{border-color:var(--acc)}
+#nextBtn{font-size:1.4rem;min-height:64px;padding:14px 34px;background:var(--ok)}
+</style>
+<link rel="manifest" href="manifest-pasapalabra.webmanifest"><link rel="icon" type="image/png" href="icons/pasapalabra-192.png"><link rel="apple-touch-icon" href="icons/pasapalabra.png"><meta name="theme-color" content="#f08c00"><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></head>
+<body>
+<a href="index.html" style="align-self:flex-start;font-size:1.05rem;font-weight:700;color:inherit;opacity:.75;text-decoration:none;padding:6px 4px 2px">← Mis juegos</a>
+<h1>Pasapalabra</h1>
+<p class="help">Elige la respuesta correcta. Si no lo sabes, pulsa Pasapalabra y esa letra volverá más tarde.</p>
+<div id="ring"></div>
+<div id="q"><div id="chip"></div><div id="def"></div></div>
+<div id="opts"></div>
+<div id="msg"></div>
+<div class="row"><button class="btn" id="nextBtn" style="display:none">Siguiente</button></div>
+<div class="row"><button class="btn alt" id="passBtn">Pasapalabra</button><button class="btn" id="hintBtn">Pista</button></div>
+<div class="row"><button class="btn" id="newBtn">Nuevo rosco</button><button class="btn" id="musicBtn">🎵 Sonido: sí</button></div>
+<script>
+const BANK=`A|Líquido transparente que bebemos y que cae cuando llueve|Agua|Arena|Aceite
+A|Insecto que fabrica la miel|Abeja|Avispa|Alacrán
+B|Embarcación que navega por el mar|Barco|Bosque|Banco
+B|Prenda que nos ponemos en el cuello para abrigarnos|Bufanda|Bota|Bolsa
+C|Mueble donde dormimos|Cama|Casa|Caja
+C|Animal con joroba que vive en el desierto|Camello|Caballo|Canguro
+D|Cada uno de los cinco que tenemos en una mano|Dedo|Dado|Dato
+D|Animal marino muy inteligente que salta sobre las olas|Delfín|Dálmata|Dinosaurio
+E|Animal enorme con trompa y colmillos|Elefante|Escorpión|Erizo
+E|Lugar al que van los niños a aprender|Escuela|Estación|Escalera
+F|Fruta roja y pequeña con las semillitas por fuera|Fresa|Falda|Farola
+F|Torre con una luz que guía a los barcos|Faro|Foca|Fábrica
+G|Animal doméstico que dice miau|Gato|Gallo|Goma
+G|Prenda que nos ponemos en la cabeza para protegernos del sol|Gorra|Guante|Gaviota
+H|Postre frío y dulce que se toma en verano|Helado|Hormiga|Hoja
+H|Lugar con habitaciones donde nos alojamos cuando viajamos|Hotel|Hueso|Huevo
+I|Trozo de tierra rodeado de agua por todas partes|Isla|Iglesia|Insecto
+I|Piedra que atrae al hierro|Imán|Iglesia|Invierno
+J|Lugar con plantas y flores junto a una casa|Jardín|Jabón|Jirafa
+J|Animal de cuello muy largo|Jirafa|Jabalí|Jaula
+K|Animal australiano parecido a un osito que come hojas de eucalipto|Koala|Kiwi|Karaoke
+K|Fruta verde por dentro y con pelitos por fuera|Kiwi|Koala|Kayak
+L|Lo que vemos brillar de noche en el cielo, con fases|Luna|Lápiz|Libro
+L|Animal que ruge y es llamado el rey de la selva|León|Lobo|Lagarto
+M|Gran extensión de agua salada|Mar|Mano|Manta
+M|Fruta que puede ser roja o verde, y con ella se hace compota|Manzana|Maleta|Mesa
+N|Lo que flota en el cielo y a veces trae lluvia|Nube|Nariz|Nieve
+N|Fruta redonda de color naranja|Naranja|Nariz|Noche
+O|Animal grande y peludo que duerme en invierno en una cueva|Oso|Ojo|Oveja
+O|Parte del cuerpo que usamos para escuchar|Oído|Ojo|Ola
+P|Animal que ladra, el mejor amigo del hombre|Perro|Pato|Piano
+P|Alimento que se hace con harina y se come en el desayuno|Pan|Pera|Pez
+Q|Alimento que se hace con leche, como el manchego|Queso|Quince|Quiosco
+Q|Número que va después del catorce|Quince|Queso|Quiosco
+R|Aparato que nos dice la hora|Reloj|Rana|Ratón
+R|Flor con espinas en el tallo, muy regalada|Rosa|Rana|Río
+S|Astro que nos da luz y calor de día|Sol|Sal|Silla
+S|Mueble en el que nos sentamos|Silla|Sol|Sopa
+T|Hortaliza roja que se usa en ensaladas y salsas|Tomate|Taza|Tijera
+T|Vehículo que va sobre vías|Tren|Tigre|Taza
+U|Fruto que crece en racimos y con el que se hace el vino|Uva|Uña|Urna
+U|Parte dura que tenemos al final de cada dedo|Uña|Uva|Unicornio
+V|Recipiente de cristal en el que bebemos agua|Vaso|Vaca|Viento
+V|Animal de granja que nos da leche|Vaca|Vaso|Vela
+W|Conexión sin cables a internet|Wifi|Wok|Waffle
+W|Sartén grande de fondo curvo, típica de la cocina china|Wok|Wifi|Waffle
+X|Instrumento musical con láminas que se golpean con palillos|Xilófono|Xenón|Xerife
+X|*Prueba que se hace en la escuela para ver lo aprendido|Examen|Excursión|Exposición
+Y|Barco de lujo para pasear y descansar en el mar|Yate|Yema|Yoga
+Y|Alimento lácteo cremoso, a veces de fresa|Yogur|Yate|Yeso
+Z|Calzado que cubre el pie|Zapato|Zorro|Zumo
+Z|Animal astuto de cola grande y peluda|Zorro|Zapato|Zanahoria
+A|Ave de gran tamaño que vuela muy alto y tiene una vista excelente|Águila|Avestruz|Avispa
+A|Lo que se usa con hilo para coser|Aguja|Alfombra|Almohada
+A|Líquido de la aceituna que usamos para cocinar|Aceite|Agua|Azúcar
+B|Animal marino enorme, el más grande del planeta|Ballena|Bacalao|Búho
+B|Lo que usamos para escribir con tinta|Bolígrafo|Bufanda|Balón
+B|Cristal con luz que alumbra una habitación al encenderlo|Bombilla|Botella|Bañera
+C|Juguete que vuela con el viento atado a un hilo|Cometa|Camisa|Cuchara
+C|Cubierto que usamos para tomar la sopa|Cuchara|Cuchillo|Cuenco
+C|Vehículo de cuatro ruedas con motor|Coche|Camello|Cohete
+D|Piezas blancas de la boca que usamos para masticar|Dientes|Dedos|Dados
+D|Día de la semana que viene después del sábado|Domingo|Dinero|Dedo
+D|Billetes y monedas que usamos para comprar|Dinero|Domingo|Dado
+E|Lo que usamos para subir de un piso a otro sin ascensor|Escalera|Escuela|Estufa
+E|Verdura verde de hojas que hacía fuerte a Popeye|Espinaca|Espejo|Esponja
+E|Puntito que brilla en el cielo por la noche|Estrella|Espada|Esquina
+F|Parte colorida de una planta que huele bien|Flor|Foca|Fuego
+F|Lo que se enciende en la chimenea y da calor|Fuego|Flor|Fruta
+F|Instrumento de viento, largo y fino|Flauta|Falda|Foca
+G|Harina de cereales tostados, muy típica de Canarias|Gofio|Gelatina|Galleta
+G|Ave de corral que canta quiquiriquí|Gallo|Gato|Gorila
+G|Lo que nos ponemos en la nariz para ver mejor|Gafas|Guante|Gallina
+H|Lo que ponen las gallinas y comemos fritos o cocidos|Huevo|Hueso|Hotel
+H|Pieza dura que forma el esqueleto|Hueso|Huevo|Hormiga
+H|Insecto pequeño y trabajador que vive en colonias|Hormiga|Helado|Hoja
+I|Estación más fría del año|Invierno|Iglesia|Imán
+I|Edificio donde se celebra la misa|Iglesia|Isla|Invierno
+I|Reptil verde con cola larga, parecido a un dragón pequeño|Iguana|Isla|Imán
+J|Lo que usamos para lavarnos las manos y hace espuma|Jabón|Jardín|Jirafa
+J|Embutido que se saca de la pata del cerdo|Jamón|Jarra|Jabalí
+J|Día de la semana entre miércoles y viernes|Jueves|Jabón|Jarra
+K|Medida de peso equivalente a mil gramos|Kilo|Koala|Kiwi
+K|Arte marcial japonés|Kárate|Karaoke|Kilo
+K|Barca alargada que se mueve con un remo de dos palas|Kayak|Kilo|Koala
+L|Isla canaria de los volcanes y los camellos, famosa por Timanfaya|Lanzarote|Lisboa|Londres
+L|Molusco que se come a la plancha en Canarias, pegado a las rocas|Lapa|Langosta|Lubina
+L|Conjunto de hojas con tapas para leer|Libro|Lápiz|Luna
+M|Salsa canaria, roja o verde, que acompaña a las papas|Mojo|Mostaza|Mayonesa
+M|Insecto de alas de colores que vuela de flor en flor|Mariposa|Mosquito|Manzana
+M|Animal que trepa a los árboles y le gustan los plátanos|Mono|Mapa|Mesa
+N|Lo que cae en la montaña en invierno, blanco y frío|Nieve|Nube|Noche
+N|Parte de la cara que usamos para oler|Nariz|Nube|Noche
+N|Momento del día en que sale la luna|Noche|Nube|Nieve
+O|Árbol del que sacamos las aceitunas|Olivo|Oso|Ojo
+O|Animal de granja que nos da lana|Oveja|Oso|Ojo
+O|Ballena negra y blanca, gran cazadora del mar|Orca|Oso|Oveja
+P|Tubérculo que en Canarias se come arrugado con mojo|Papa|Pimiento|Pepino
+P|Fruta amarilla y alargada, famosa en Canarias|Plátano|Pera|Piña
+P|Ave que no vuela, vive en el hielo y anda de forma graciosa|Pingüino|Pato|Paloma
+Q|Pequeño puesto en la calle donde se venden periódicos|Quiosco|Queso|Quince
+Q|Personaje famoso que luchaba contra molinos de viento|Quijote|Quiosco|Queso
+Q|Máquina que despeja la nieve de las carreteras|Quitanieves|Quiosco|Queso
+R|Animal pequeño de cola larga al que le gusta el queso|Ratón|Reloj|Rana
+R|Corriente de agua que desemboca en el mar|Río|Rosa|Rana
+R|Aparato con el que escuchamos música y noticias|Radio|Reloj|Rana
+S|Fruta grande, verde por fuera y roja por dentro, con pepitas|Sandía|Silla|Sopa
+S|Aparato de tres luces que regula el paso de los coches|Semáforo|Sombrero|Sábana
+S|Lenguaje silbado que se usa en la isla de La Gomera|Silbo|Sonido|Saludo
+T|Volcán más alto de España, en Tenerife|Teide|Timanfaya|Tafira
+T|Instrumento redondo que se toca con palillos|Tambor|Taza|Tigre
+T|Animal rayado y feroz de la selva|Tigre|Tren|Tomate
+U|Animal imaginario con un cuerno en la frente|Unicornio|Uva|Uña
+U|Ropa igual para todos, como la de un colegio o la de los soldados|Uniforme|Uva|Uña
+U|Número que va antes del dos|Uno|Uva|Uña
+V|Estación más calurosa del año|Verano|Vaso|Viento
+V|Prenda de una pieza que visten las mujeres|Vestido|Vaso|Vaca
+V|Montaña de la que sale lava|Volcán|Verano|Vela
+W|Deporte acuático con una tabla y una vela|Windsurf|Wifi|Wok
+W|Deporte de pelota que se juega en una piscina|Waterpolo|Wifi|Wok
+W|Dulce de masa con cuadritos, con sirope|Waffle|Wok|Wifi
+X|*Vehículo con taxímetro que nos lleva por la ciudad|Taxi|Excursión|Examen
+X|*Instrumento de viento de metal, curvado y dorado, típico del jazz|Saxofón|Excursión|Examen
+X|*Aparato rojo que se usa para apagar fuegos|Extintor|Examen|Excursión
+Y|Parte amarilla del huevo|Yema|Yate|Yoga
+Y|Ejercicio relajante que viene de la India|Yoga|Yate|Yema
+Y|Juguete redondo que sube y baja por un hilo|Yoyó|Yate|Yogur
+Z|Bebida que se hace exprimiendo fruta|Zumo|Zorro|Zapato
+Z|Verdura naranja y alargada que les gusta a los conejos|Zanahoria|Zapato|Zorro
+Z|Lugar donde viven animales para que la gente los visite|Zoológico|Zorro|Zumo`;
+const $=id=>document.getElementById(id);
+const say=t=>{$("msg").textContent=t};
+const pick=a=>a[Math.random()*a.length|0];
+const VOC=`A:Abeja a 🐝,Águila a 🦅,Araña a 🕷️,Avión t ✈️,Autobús t 🚌,Ambulancia t 🚑,Aguacate f 🥑,Albaricoque f,Alcachofa v,Ajo v 🧄,Arroz c,Azúcar c,Agua c 💧,Árbol n 🌳,Arena n,Anillo o 💍,Ancla o ⚓,Alfombra o,Armario o,Abrigo r 🧥,Aeropuerto l,Anguila a
+B:Ballena a 🐋,Búho a 🦉,Burro a,Barco t 🚢,Bicicleta t 🚲,Banana f 🍌,Berenjena v 🍆,Brócoli v 🥦,Bocadillo c 🥪,Bizcocho c,Botella o 🍾,Bolso o 👜,Bufanda r 🧣,Bota r 👢,Brazo p,Boca p 👄,Bosque n,Biblioteca l,Banco l,Balón o ⚽,Bombilla o 💡,Bañera o 🛁
+C:Caballo a 🐴,Cerdo a 🐷,Conejo a 🐰,Cocodrilo a 🐊,Camello a 🐪,Cangrejo a 🦀,Canguro a 🦘,Cereza f 🍒,Coco f 🥥,Ciruela f,Cebolla v 🧅,Calabaza v 🎃,Coliflor v,Carne c 🥩,Chocolate c 🍫,Café c,Camisa r 👕,Calcetín r 🧦,Corbata r 👔,Casa l 🏠,Castillo l 🏰,Cine l 🎬,Cama o 🛏️,Cuchillo o 🔪,Coche t 🚗,Camión t 🚚,Cohete t 🚀,Cabeza p,Corazón p ❤️,Cuello p,Cielo n,Cascada n,Cuchara o 🥄,Cámara o 📷
+D:Delfín a 🐬,Dromedario a,Dátil f,Dedo p,Diente p 🦷,Dinero o,Dado o 🎲,Desierto n 🏜️,Doctor w,Dentista w,Donut c 🍩,Duna n,Dulce c,Disco o
+E:Elefante a 🐘,Erizo a 🦔,Escorpión a 🦂,Estrella n ⭐,Espejo o,Escoba o 🧹,Escalera o 🪜,Escuela l 🏫,Estación l,Estadio l,Espinaca v,Espárrago v,Ensalada c 🥗,Empanada c,Enchufe o 🔌,Electricista w,Enfermera w,Espalda p
+F:Foca a 🦭,Flamenco a 🦩,Fresa f 🍓,Frambuesa f,Fábrica l 🏭,Farmacia l,Faro l,Flor n 🌸,Fuego n 🔥,Falda r,Foto o,Flauta i,Fideos c 🍜,Flan c,Frigorífico o,Fontanero w,Frente p,Furgoneta t
+G:Gato a 🐱,Gallina a 🐔,Gaviota a,Gorila a 🦍,Gusano a 🐛,Guisante v,Granada f,Guayaba f,Galleta c 🍪,Gazpacho c,Gambas c,Guitarra i 🎸,Gorra r 🧢,Guantes r 🧤,Gafas o 👓,Garaje l,Gasolinera l ⛽,Granja l,Globo o 🎈,Grifo o,Garganta p,Gimnasio l
+H:Hormiga a 🐜,Hipopótamo a 🦛,Hámster a 🐹,Helado c 🍦,Hamburguesa c 🍔,Huevo c 🥚,Hoja n 🍃,Hierba n,Hielo n 🧊,Hospital l 🏥,Hotel l 🏨,Helicóptero t 🚁,Hacha o 🪓,Hueso p,Hombro p,Habichuela v,Higo f,Horno o,Hilo o,Herrero w
+I:Iglesia l ⛪,Isla n 🏝️,Imán o 🧲,Iguana a 🦎,Inodoro o,Impresora o,Iglú l,Interruptor o,Ingeniero w,Instituto l
+J:Jirafa a 🦒,Jabalí a 🐗,Jaguar a 🐆,Jilguero a,Jardín l,Jamón c,Jarra o,Jabón o 🧼,Jersey r,Jinete w,Judías v,Juguete o 🧸,Jazmín n,Jarrón o,Jengibre v
+K:Koala a 🐨,Kiwi f 🥝,Kayak t,Karaoke o,Ketchup c
+L:León a 🦁,Lobo a 🐺,Loro a 🦜,Lagarto a,Langosta a 🦞,Libélula a,Limón f 🍋,Lechuga v 🥬,Lenteja v,Leche c 🥛,Lasaña c,Lápiz o ✏️,Lámpara o,Llave o 🔑,Libro o 📖,Luna n 🌙,Lago n,Lluvia n 🌧️,Lengua p 👅,Labio p,Lavadora o,Lupa o 🔍,Lancha t,Librería l,Lavandería l
+M:Mono a 🐒,Mosca a 🪰,Murciélago a 🦇,Mariposa a 🦋,Manzana f 🍎,Melón f 🍈,Mango f 🥭,Mandarina f,Maíz v 🌽,Mantequilla c 🧈,Miel c 🍯,Macarrones c,Mesa o,Maleta o 🧳,Martillo o 🔨,Mochila o 🎒,Moto t 🏍️,Metro t 🚇,Montaña n ⛰️,Mar n 🌊,Mano p ✋,Muela p,Mercado l,Museo l,Médico w,Marinero w,Micrófono o 🎤,Manta o,Medias r
+N:Nube n ☁️,Nieve n ❄️,Naranja f 🍊,Nuez f,Nariz p 👃,Nido o,Niebla n,Nevera o,Navaja o,Notario w,Níspero f,Nutria a,Narciso n
+O:Oso a 🐻,Oveja a 🐑,Oruga a,Orca a,Ostra a,Oca a,Ojo p 👁️,Oreja p 👂,Olla o,Ordenador o 💻,Océano n 🌊,Oficina l,Óptica l,Olivo n,Ola n,Obrero w,Oficinista w
+P:Perro a 🐶,Pato a 🦆,Pingüino a 🐧,Pulpo a 🐙,Pájaro a 🐦,Pez a 🐟,Pavo a 🦃,Plátano f,Pera f 🍐,Piña f 🍍,Pimiento v 🫑,Patata v 🥔,Pepino v 🥒,Pan c 🍞,Pizza c 🍕,Pasta c 🍝,Pastel c 🎂,Pantalón r 👖,Pijama r,Playa n 🏖️,Piedra n 🪨,Pie p 🦶,Pelo p,Piano i 🎹,Pelota o,Paraguas o ☂️,Puerta o 🚪,Plancha o,Pescadería l,Parque l,Puente l 🌉,Panadero w,Policía w,Piloto w
+Q:Queso c 🧀,Quiosco l,Quimono r,Quetzal a
+R:Rana a 🐸,Ratón a 🐭,Rinoceronte a 🦏,Reno a,Raya a,Rábano v,Remolacha v,Rosa n 🌹,Río n,Roca n,Radio o 📻,Reloj o ⌚,Regalo o 🎁,Regla o 📏,Rebeca r,Restaurante l 🍽️,Remo o,Rodilla p
+S:Serpiente a 🐍,Sapo a,Sardina a,Sandía f 🍉,Setas v 🍄,Salchicha c 🌭,Sopa c,Sal c 🧂,Sándwich c 🥪,Silla o 🪑,Sofá o 🛋️,Sol n ☀️,Selva n,Sombrero r 👒,Sudadera r,Supermercado l,Submarino t,Semáforo o 🚦,Saxofón i 🎷,Sartén o 🍳,Sábana o,Sastre w
+T:Tigre a 🐅,Tortuga a 🐢,Tiburón a 🦈,Toro a 🐂,Tomate v 🍅,Tarta c 🍰,Tostada c,Tortilla c,Tenedor o 🍴,Tijeras o ✂️,Teléfono o 📞,Televisión o 📺,Tren t 🚂,Tractor t 🚜,Taxi t 🚕,Teatro l 🎭,Tienda l,Trompeta i 🎺,Tambor i 🥁,Teclado o ⌨️,Tobillo p,Tormenta n ⛈️,Tierra n,Tulipán n 🌷,Taladro o,Torre l 🗼
+U:Uva f 🍇,Uña p,Unicornio a 🦄,Uniforme r,Universidad l,Urraca a,Ukelele i
+V:Vaca a 🐄,Víbora a,Vaso o,Ventana o,Ventilador o,Violín i 🎻,Vestido r 👗,Volcán n 🌋,Valle n,Viento n 💨,Vela o 🕯️,Vinagre c,Vino c 🍷,Veterinario w,Vendedor w,Velero t ⛵,Vitrina o
+W:Waffle c 🧇,Wifi o,Wok o
+Y:Yate t 🛥️,Yogur c,Yema c,Yoyó o 🪀,Yegua a,Yak a
+Z:Zorro a 🦊,Zanahoria v 🥕,Zapato r 👞,Zapatilla r,Zumo c 🧃,Zoo l,Zepelín t`;
+const Q={};
+BANK.split("\n").forEach(l=>{const [L,d,o,f1,f2]=l.split("|");(Q[L]=Q[L]||[]).push({d,o,f:[f1,f2]})});
+const V={};
+VOC.split("\n").forEach(line=>{const k=line.indexOf(":");V[line.slice(0,k)]=line.slice(k+1).split(",").map(t=>{const [w,c,e]=t.trim().split(" ");return {w,c,e}})});
+const FOOD=["f","v","c"],CAT={a:"un animal",f:"una fruta",v:"una verdura",c:"una comida o bebida",l:"un lugar",p:"una parte del cuerpo",r:"una prenda de vestir",t:"un medio de transporte",n:"algo de la naturaleza",i:"un instrumento musical",w:"una profesión"};
+const excl=c=>FOOD.includes(c)?FOOD:c==="n"?["n","a","f","v"]:c==="l"?["l","n"]:[c];
+const shuf=a=>[...a].sort(()=>Math.random()-.5);
+const POOL={};
+function poolOf(l){
+  if(POOL[l])return POOL[l];
+  const p=(Q[l]||[]).map((h,i)=>({id:"h"+i,h})),ws=V[l]||[];
+  ws.forEach(x=>{
+    if(x.e&&ws.length>=3)p.push({id:"p"+x.w,g:"p",x});
+    if(CAT[x.c]){const bad=excl(x.c);if(ws.filter(y=>y.w!==x.w&&!bad.includes(y.c)).length>=2)p.push({id:"c"+x.w,g:"c",x})}
+  });
+  return POOL[l]=p;
+}
+function buildQ(l,e){
+  if(e.h)return e.h;
+  const x=e.x,ws=(V[l]||[]).filter(y=>y.w!==x.w);
+  if(e.g==="p")return {d:"¿Qué es esto?",pic:x.e,o:x.w,f:shuf(ws).slice(0,2).map(y=>y.w)};
+  const bad=excl(x.c);
+  return {d:"Es "+CAT[x.c],o:x.w,f:shuf(ws.filter(y=>!bad.includes(y.c))).slice(0,2).map(y=>y.w)};
+}
+let seen={};try{seen=JSON.parse(localStorage.getItem("pp-seen")||"{}")}catch(e){}
+function pickQ(l){
+  const pool=poolOf(l);let s=(seen[l]||[]).filter(id=>pool.some(p=>p.id===id));
+  let free=pool.filter(p=>!s.includes(p.id));
+  if(!free.length){s=[];free=pool}
+  const e=pick(free);s.push(e.id);seen[l]=s;
+  try{localStorage.setItem("pp-seen",JSON.stringify(seen))}catch(e2){}
+  return buildQ(l,e);
+}
+let items=[],cur=0,answered=false,over=false,count=26;
+function start(){
+  let L=Object.keys(Q).sort();
+  if(count===13)L=L.sort(()=>Math.random()-.5).slice(0,13).sort();
+  items=L.map(l=>{
+    const e=pickQ(l),c=e.d[0]==="*";
+    return {L:l,d:c?e.d.slice(1):e.d,pic:e.pic||"",c,ok:e.o,opts:[e.o,...e.f].sort(()=>Math.random()-.5),st:0,off:new Set(),tries:0};
+  });
+  cur=0;answered=false;over=false;say("");render();
+}
+function nextPending(from){
+  const n=items.length;
+  for(let k=1;k<=n;k++){const i=(from+k)%n;if(items[i].st===0)return i}
+  return -1;
+}
+function render(){
+  const n=items.length,g=items.filter(x=>x.st===1).length,y=items.filter(x=>x.st===2).length,left=n-g-y,big=n<=13;
+  $("ring").innerHTML=items.map((it,i)=>{
+    const a=i/n*2*Math.PI-Math.PI/2;
+    return `<div class="l${big?" b":""}${i===cur&&!over?" cur":""}${it.st===1?" g":it.st===2?" y":""}" style="left:${50+43*Math.cos(a)}%;top:${50+43*Math.sin(a)}%">${it.L}</div>`;
+  }).join("")+`<div id="mid"><b>${g}</b><span>a la primera</span><small>con ayuda: ${y} · quedan ${left}</small></div>`;
+  $("nextBtn").style.display=answered&&!over?"":"none";
+  $("passBtn").style.display=!answered&&!over?"":"none";
+  $("hintBtn").style.display=!answered&&!over?"":"none";
+  if(over){$("chip").textContent="¡Rosco completo!";$("def").textContent="";$("opts").innerHTML="";return}
+  const it=items[cur];
+  $("chip").innerHTML=it.c?"Contiene la <b>"+it.L+"</b>":"Empieza por <b>"+it.L+"</b>";
+  $("def").innerHTML=(it.pic?'<div class="pic">'+it.pic+'</div>':"")+it.d;
+  $("opts").innerHTML=it.opts.map((v,j)=>`<button class="o${it.off.has(v)?" off":""}${answered&&v===it.ok?" right":""}" data-j="${j}"${it.off.has(v)||answered?" disabled":""}>${v}</button>`).join("");
+}
+function choose(j){
+  if(answered||over)return;
+  const it=items[cur],v=it.opts[j];
+  if(v===it.ok){
+    answered=true;it.st=it.tries?2:1;
+    say(it.tries?"¡Bien! Lo lograste.":pick(["¡Muy bien!","¡Correcto!","¡Perfecto!","¡Eso es!"]));sfx("ok");
+  }else{it.tries++;it.off.add(v);say("Casi. Prueba con otra, sin prisa.");sfx("bad")}
+  render();
+}
+function next(){
+  answered=false;say("");
+  const i=nextPending(cur);
+  if(i<0){
+    over=true;
+    const n=items.length,g=items.filter(x=>x.st===1).length,y=items.filter(x=>x.st===2).length;
+    say("¡Rosco completo! A la primera: "+g+" de "+n+(y?" y con ayuda: "+y:"")+".");sfx("win");
+  }else cur=i;
+  render();
+}
+function pass(){
+  if(answered||over)return;
+  const i=nextPending(cur);
+  if(i===cur){say("Es la última que queda. ¡Tú puedes!");return}
+  cur=i;say("Pasapalabra. Esa letra volverá más tarde.");sfx("tap");render();
+}
+function hint(){
+  if(answered||over)return;
+  const it=items[cur],w=it.opts.filter(v=>v!==it.ok&&!it.off.has(v));
+  if(w.length<2)return;
+  it.off.add(w[0]);it.tries++;say("Te he quitado una opción.");render();
+}
+$("opts").addEventListener("click",e=>{const b=e.target.closest(".o");if(b&&!b.disabled)choose(+b.dataset.j)});
+$("nextBtn").addEventListener("click",next);
+$("passBtn").addEventListener("click",pass);
+$("hintBtn").addEventListener("click",hint);
+$("newBtn").addEventListener("click",start);
+document.querySelectorAll("[data-c]").forEach(b=>b.addEventListener("click",()=>{
+  count=+b.dataset.c;
+  document.querySelectorAll("[data-c]").forEach(x=>x.classList.toggle("on",x===b));
+  start();
+}));
+/* Sonido */
+let ac=null,master=null,mTimer=null,beat=0,musicOn=true;
+try{if(localStorage.getItem("musica")==="no")musicOn=false}catch(e){}
+const MEL=[261.63,293.66,329.63,392,440,523.25],PAD=[[130.81,196,329.63],[110,164.81,261.63],[174.61,261.63,440],[98,196,293.66]];
+function tone(f,t,d,v,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.08);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.1)}
+function tick(){const t=ac.currentTime+.05;if(beat%4===0)PAD[(beat/4|0)%4].forEach(f=>tone(f,t,3.4,.035,"triangle"));if(Math.random()<.65)tone(MEL[Math.random()*MEL.length|0],t,1.8,.05,"sine");beat++}
+function musicStart(){if(!musicOn)return;if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();master=ac.createGain();master.gain.value=.6;master.connect(ac.destination)}ac.resume();clearInterval(mTimer);tick();mTimer=setInterval(tick,750)}
+function musicStop(){clearInterval(mTimer);mTimer=null;if(ac)ac.suspend()}
+function sfx(k){if(!ac||!musicOn)return;ac.resume();const t=ac.currentTime+.02;if(k==="ok")[523.25,659.25,783.99].forEach((f,i)=>tone(f,t+i*.09,.5,.09,"sine"));else if(k==="bad"){tone(220,t,.28,.07,"triangle");tone(185,t+.12,.35,.07,"triangle")}else if(k==="win")[523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,t+i*.14,.8,.09,"sine"));else tone(440,t,.12,.04,"sine")}
+function musicLabel(){$("musicBtn").textContent=musicOn?"🎵 Sonido: sí":"🔇 Sonido: no"}
+$("musicBtn").addEventListener("click",()=>{musicOn=!musicOn;try{localStorage.setItem("musica",musicOn?"si":"no")}catch(e){}musicLabel();musicOn?musicStart():musicStop()});
+document.addEventListener("pointerdown",()=>{if(musicOn&&!mTimer)musicStart()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){if(mTimer){clearInterval(mTimer);mTimer=null;if(ac)ac.suspend()}}else if(musicOn&&ac)musicStart()});
+musicLabel();
+start();
+</script>
+</body>
+</html>

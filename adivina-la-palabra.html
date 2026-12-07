@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Adivina la palabra</title>
+<style>
+:root{--bg:#f1f4fb;--fg:#1b2238;--card:#fff;--line:#cdd5ea;--acc:#3b5bdb;--keybg:#dfe5f6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151f;--fg:#e8ecf8;--card:#1c2130;--line:#37405a;--acc:#7c9bff;--keybg:#2b3248;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12151f;--fg:#e8ecf8;--card:#1c2130;--line:#37405a;--acc:#7c9bff;--keybg:#2b3248;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;padding:12px 8px 0;min-height:100vh;-webkit-user-select:none;user-select:none}
+h1{font-size:1.6rem;margin:2px 0}
+.help{font-size:1.1rem;text-align:center;max-width:430px;margin:2px 0 10px;line-height:1.35}
+.rw{display:grid;gap:6px;margin:0 auto 6px}
+.t{position:relative;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-weight:800;background:var(--card);border:3px solid var(--line);border-radius:10px}
+.t.cur{border-color:var(--acc)}
+.t i{position:absolute;right:5px;top:1px;font-size:.45em;font-style:normal}
+.t.g,.key.g{background:#2f9e44;border-color:#2f9e44;color:#fff}
+.t.y,.key.y{background:#f2c230;border-color:#f2c230;color:#222}
+.t.x,.key.x{background:#868e96;border-color:#868e96;color:#fff}
+#msg{font-size:1.2rem;font-weight:700;color:var(--acc);min-height:2.7em;text-align:center;margin:6px 0 2px;max-width:430px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:14px;padding:12px 18px;font-size:1.1rem;font-weight:700;min-height:52px}
+.btn.alt{background:var(--card);color:var(--fg);border:3px solid var(--line)}
+.btn.alt.on{border-color:var(--acc)}
+#kb{position:sticky;bottom:0;background:var(--bg);padding:8px 0 calc(8px + env(safe-area-inset-bottom,0px));width:min(98vw,480px);margin-top:auto}
+.kr{display:flex;gap:5px;margin-bottom:6px}
+.key{flex:1;min-width:0;height:54px;font-size:1.3rem;font-weight:700;border:0;border-radius:10px;background:var(--keybg);color:var(--fg);padding:0}
+.key.w{flex:1.7;font-size:1rem}
+</style>
+<link rel="manifest" href="manifest-adivina-la-palabra.webmanifest"><link rel="icon" type="image/png" href="icons/adivina-la-palabra-192.png"><link rel="apple-touch-icon" href="icons/adivina-la-palabra.png"><meta name="theme-color" content="#3b5bdb"><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></head>
+<body>
+<a href="index.html" style="align-self:flex-start;font-size:1.05rem;font-weight:700;color:inherit;opacity:.75;text-decoration:none;padding:6px 4px 2px">← Mis juegos</a>
+<h1>Adivina la palabra</h1>
+<p class="help">Escribe una palabra y pulsa Enviar. ✓ verde: letra en su sitio. ~ amarillo: está, pero en otro sitio. Gris: no está.</p>
+<div id="board"></div>
+<div id="msg"></div>
+<div class="row"><button class="btn alt" data-n="4">Fácil</button><button class="btn alt on" data-n="5">Normal</button><button class="btn alt" data-n="6">Difícil</button></div>
+<div class="row"><button class="btn" id="hintBtn">Pista</button><button class="btn" id="newBtn">Nueva palabra</button><button class="btn" id="musicBtn">🎵 Sonido: sí</button></div>
+<div id="kb"></div>
+<script>
+const WL={
+4:"AGUA CAMA SOPA ROPA VINO LAGO DEDO BOCA PELO MANO GATO PATO ROSA LUNA MESA CASA PAPA PINO".split(" "),
+5:"PLAYA SILLA LIBRO PERRO PLATO FRUTA QUESO RELOJ CALLE CARTA ARBOL MUNDO VERDE NOCHE TARDE GOFIO PAPAS PIANO CAMPO CIELO".split(" "),
+6:"JARDIN CAMINO VOLCAN PUEBLO CAMISA COCINA PUERTA ABUELO ESCOBA TOMATE CIUDAD PAPAYA ZAPATO".split(" ")};
+const MAX=8,$=id=>document.getElementById(id);
+let len=5,word="",rows=[],cur="",over=false,keyst={};
+const say=t=>{$("msg").textContent=t};
+function newWord(){const l=WL[len];word=l[Math.random()*l.length|0];rows=[];cur="";over=false;keyst={};say("");render()}
+function score(g){
+  const r=Array(len).fill("x"),left=[...word];
+  for(let i=0;i<len;i++)if(g[i]===word[i]){r[i]="g";left[i]=null}
+  for(let i=0;i<len;i++)if(r[i]==="x"){const k=left.indexOf(g[i]);if(k>=0){r[i]="y";left[k]=null}}
+  return r;
+}
+function render(){
+  const b=$("board");
+  b.style.fontSize=len===4?"min(11vw,46px)":len===5?"min(9.5vw,40px)":"min(8vw,34px)";
+  let h="";
+  for(let r=0;r<MAX;r++){
+    h+=`<div class="rw" style="grid-template-columns:repeat(${len},1fr);width:min(94vw,${len*64}px)">`;
+    for(let c=0;c<len;c++){
+      let ch="",cl="t",m="";
+      if(r<rows.length){const s=rows[r].s[c];ch=rows[r].g[c];cl+=" "+s;m=s==="g"?"✓":s==="y"?"~":""}
+      else if(r===rows.length&&c<cur.length){ch=cur[c];cl+=" cur"}
+      h+=`<div class="${cl}">${ch}<i>${m}</i></div>`;
+    }
+    h+="</div>";
+  }
+  b.innerHTML=h;
+  document.querySelectorAll(".key:not(.w)").forEach(k=>{k.className="key "+(keyst[k.dataset.k]||"")});
+}
+function press(k){
+  if(over)return;
+  if(k==="ENTER"){
+    if(cur.length<len){say("Faltan letras: la palabra tiene "+len);sfx("bad");return}
+    const s=score(cur),o={g:3,y:2,x:1};
+    rows.push({g:cur,s});
+    s.forEach((x,i)=>{const L=cur[i];if(!keyst[L]||o[x]>o[keyst[L]])keyst[L]=x});
+    const win=cur===word;cur="";
+    if(win){over=true;say("¡Muy bien! La palabra era "+word);sfx("win")}
+    else if(rows.length>=MAX){over=true;say("Esta vez no salió. La palabra era "+word+". ¡Prueba otra!");sfx("bad")}
+    else{const g=s.includes("g");say(g?"¡Vas bien!":"Ninguna en su sitio, sigue probando");sfx(g?"ok":"bad")}
+    render();return;
+  }
+  if(k==="DEL"){cur=cur.slice(0,-1);say("");render();return}
+  if(cur.length<len){cur+=k;sfx("tap");render()}
+}
+function hint(){
+  if(over)return;
+  const ok=new Set();
+  rows.forEach(r=>r.s.forEach((x,i)=>{if(x==="g")ok.add(i)}));
+  const free=[...Array(len).keys()].filter(i=>!ok.has(i));
+  if(!free.length)return;
+  const i=free[Math.random()*free.length|0];
+  say("Pista: la letra número "+(i+1)+" es la "+word[i]);
+}
+const KB=["QWERTYUIOP","ASDFGHJKLÑ","ZXCVBNM"];
+$("kb").innerHTML=KB.map((r,i)=>`<div class="kr">${i===2?'<button class="key w" data-k="ENTER">Enviar</button>':""}${[...r].map(c=>`<button class="key" data-k="${c}">${c}</button>`).join("")}${i===2?'<button class="key w" data-k="DEL">⌫</button>':""}</div>`).join("");
+$("kb").addEventListener("click",e=>{const k=e.target.closest(".key");if(k)press(k.dataset.k)});
+document.addEventListener("keydown",e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==="Enter"){e.preventDefault();press("ENTER")}
+  else if(e.key==="Backspace")press("DEL");
+  else if(/^[a-zñA-ZÑ]$/.test(e.key))press(e.key.toUpperCase());
+});
+document.querySelectorAll("[data-n]").forEach(b=>b.addEventListener("click",()=>{
+  len=+b.dataset.n;
+  document.querySelectorAll("[data-n]").forEach(x=>x.classList.toggle("on",x===b));
+  newWord();
+}));
+$("hintBtn").addEventListener("click",hint);
+$("newBtn").addEventListener("click",newWord);
+/* Sonido */
+let ac=null,master=null,mTimer=null,beat=0,musicOn=true;
+try{if(localStorage.getItem("musica")==="no")musicOn=false}catch(e){}
+const MEL=[261.63,293.66,329.63,392,440,523.25],PAD=[[130.81,196,329.63],[110,164.81,261.63],[174.61,261.63,440],[98,196,293.66]];
+function tone(f,t,d,v,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.08);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.1)}
+function tick(){const t=ac.currentTime+.05;if(beat%4===0)PAD[(beat/4|0)%4].forEach(f=>tone(f,t,3.4,.035,"triangle"));if(Math.random()<.65)tone(MEL[Math.random()*MEL.length|0],t,1.8,.05,"sine");beat++}
+function musicStart(){if(!musicOn)return;if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();master=ac.createGain();master.gain.value=.6;master.connect(ac.destination)}ac.resume();clearInterval(mTimer);tick();mTimer=setInterval(tick,750)}
+function musicStop(){clearInterval(mTimer);mTimer=null;if(ac)ac.suspend()}
+function sfx(k){if(!ac||!musicOn)return;ac.resume();const t=ac.currentTime+.02;if(k==="ok")[523.25,659.25,783.99].forEach((f,i)=>tone(f,t+i*.09,.5,.09,"sine"));else if(k==="bad"){tone(220,t,.28,.07,"triangle");tone(185,t+.12,.35,.07,"triangle")}else if(k==="win")[523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,t+i*.14,.8,.09,"sine"));else tone(440,t,.12,.04,"sine")}
+function musicLabel(){$("musicBtn").textContent=musicOn?"🎵 Sonido: sí":"🔇 Sonido: no"}
+$("musicBtn").addEventListener("click",()=>{musicOn=!musicOn;try{localStorage.setItem("musica",musicOn?"si":"no")}catch(e){}musicLabel();musicOn?musicStart():musicStop()});
+document.addEventListener("pointerdown",()=>{if(musicOn&&!mTimer)musicStart()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){if(mTimer){clearInterval(mTimer);mTimer=null;if(ac)ac.suspend()}}else if(musicOn&&ac)musicStart()});
+musicLabel();
+newWord();
+</script>
+</body>
+</html>

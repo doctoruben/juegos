@@ -1,0 +1,22 @@
+{
+ "name": "Cuentas fáciles",
+ "short_name": "Cuentas fáci",
+ "start_url": "cuentas-faciles.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#ffffff",
+ "theme_color": "#d6336c",
+ "icons": [
+  {
+   "src": "icons/cuentas-faciles-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/cuentas-faciles.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sopa de letras</title>
+<style>
+:root{--bg:#faf7f2;--fg:#1f2430;--card:#fff;--line:#e4ded3;--acc:#d9480f;--sel:#ffd43b;--selfg:#111;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15171c;--fg:#eceff4;--card:#1f232b;--line:#333947;--acc:#ff8a4c;--sel:#b8860b;--selfg:#fff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15171c;--fg:#eceff4;--card:#1f232b;--line:#333947;--acc:#ff8a4c;--sel:#b8860b;--selfg:#fff;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;padding:14px 10px 24px;min-height:100vh;-webkit-user-select:none;user-select:none}
+h1{font-size:1.4rem;margin:4px 0 2px}
+.bar{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;align-items:center;margin:6px 0 10px;font-variant-numeric:tabular-nums}
+button{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:9px 16px;font-size:1rem;font-weight:600}
+#grid{display:grid;grid-template-columns:repeat(10,1fr);width:min(94vw,420px);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;gap:2px;touch-action:none}
+.c{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:min(5.2vw,22px);border-radius:8px}
+.c.s{background:var(--sel);color:var(--selfg)}
+.c.f{color:#111}
+#words{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:min(94vw,420px);margin-top:14px}
+.w{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:.95rem;font-weight:600}
+.w.ok{text-decoration:line-through;opacity:.5}
+#msg{margin-top:12px;font-weight:700;color:var(--acc);min-height:1.4em;text-align:center}
+</style>
+<link rel="manifest" href="manifest-sopa-de-letras.webmanifest"><link rel="icon" type="image/png" href="icons/sopa-de-letras-192.png"><link rel="apple-touch-icon" href="icons/sopa-de-letras.png"><meta name="theme-color" content="#e03131"><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></head>
+<body>
+<a href="index.html" style="align-self:flex-start;font-size:1.05rem;font-weight:700;color:inherit;opacity:.75;text-decoration:none;padding:6px 4px 2px">← Mis juegos</a>
+<h1>Sopa de letras</h1>
+<div class="bar"><span id="found">0/8</span><span id="time">0:00</span><button id="new">Nueva sopa</button><button id="musicBtn">🎵 Sonido: sí</button></div>
+<div id="grid"></div>
+<div id="words"></div>
+<div id="msg"></div>
+<script>
+const N=10,D=[[0,1],[1,0],[1,1],[-1,1],[0,-1],[-1,0],[-1,-1],[1,-1]];
+const W="MAR PLAYA SOL ARENA ISLA VOLCAN PALMERA GOFIO PAPAS QUESO BARCO OLA PEZ FARO CUEVA MONTE NUBE VIENTO CIELO LUNA ESTRELLA CAMINO PUEBLO CAMPO RIO LAGO TIERRA FUEGO PIEDRA SENDERO BRISA COSTA ROCA".split(" ");
+const $=id=>document.getElementById(id);
+let g,ws,found,start,cur,t0,timer,over;
+function gen(){
+  ws=[...W].sort(()=>Math.random()-.5).slice(0,8);
+  g=Array.from({length:N},()=>Array(N).fill(""));
+  for(const w of ws){
+    let ok=false;
+    for(let t=0;t<200&&!ok;t++){
+      const [dr,dc]=D[Math.random()*8|0],r=Math.random()*N|0,c=Math.random()*N|0;
+      const er=r+dr*(w.length-1),ec=c+dc*(w.length-1);
+      if(er<0||er>=N||ec<0||ec>=N)continue;
+      let f=true;
+      for(let i=0;i<w.length;i++){const x=g[r+dr*i][c+dc*i];if(x&&x!==w[i]){f=false;break}}
+      if(!f)continue;
+      for(let i=0;i<w.length;i++)g[r+dr*i][c+dc*i]=w[i];
+      ok=true;
+    }
+    if(!ok)return gen();
+  }
+  const A="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(!g[r][c])g[r][c]=A[Math.random()*26|0];
+}
+function newGame(){
+  gen();found={};start=null;cur=[];over=false;
+  const G=$("grid");G.innerHTML="";
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    const d=document.createElement("div");d.className="c";d.dataset.r=r;d.dataset.c=c;d.textContent=g[r][c];G.appendChild(d);
+  }
+  $("words").innerHTML=ws.map(w=>`<span class="w" id="w-${w}">${w}</span>`).join("");
+  $("msg").textContent="";upd();
+  t0=Date.now();clearInterval(timer);
+  timer=setInterval(()=>{const s=(Date.now()-t0)/1000|0;$("time").textContent=(s/60|0)+":"+String(s%60).padStart(2,"0")},500);
+  $("time").textContent="0:00";
+}
+function upd(){$("found").textContent=Object.keys(found).length+"/"+ws.length}
+const cell=(r,c)=>$("grid").children[r*N+c];
+function cellAt(e){const el=document.elementFromPoint(e.clientX,e.clientY);const c=el&&el.closest&&el.closest(".c");return c?{r:+c.dataset.r,c:+c.dataset.c}:null}
+function paint(){
+  document.querySelectorAll(".c.s").forEach(x=>x.classList.remove("s"));
+  cur.forEach(([r,c])=>cell(r,c).classList.add("s"));
+}
+function sel(p){
+  const dr=p.r-start.r,dc=p.c-start.c;
+  const a=Math.round(Math.atan2(dr,dc)/(Math.PI/4))*Math.PI/4;
+  const sr=Math.round(Math.sin(a)),sc=Math.round(Math.cos(a));
+  const len=Math.max(Math.abs(dr),Math.abs(dc));
+  cur=[];
+  for(let i=0;i<=len;i++){
+    const r=start.r+sr*i,c=start.c+sc*i;
+    if(r<0||r>=N||c<0||c>=N)break;
+    cur.push([r,c]);
+  }
+  paint();
+}
+function end(){
+  if(!start)return;
+  const s=cur.map(([r,c])=>g[r][c]).join(""),rv=[...s].reverse().join("");
+  const w=ws.find(x=>!found[x]&&(x===s||x===rv));
+  if(w){
+    const h=Math.random()*360|0;found[w]=h;
+    cur.forEach(([r,c])=>{const e=cell(r,c);e.classList.add("f");e.style.background=`hsl(${h} 75% 65%)`});
+    $("w-"+w).classList.add("ok");upd();
+    const done=Object.keys(found).length===ws.length;sfx(done?"win":"ok");
+    if(done){
+      clearInterval(timer);over=true;
+      $("msg").textContent="¡Lo lograste en "+$("time").textContent+"!";
+    }
+  }
+  else if(cur.length>1)sfx("bad");
+  start=null;cur=[];paint();
+}
+const G=$("grid");
+G.addEventListener("pointerdown",e=>{if(over)return;const p=cellAt(e);if(!p)return;start=p;G.setPointerCapture(e.pointerId);sel(p)});
+G.addEventListener("pointermove",e=>{if(!start)return;const p=cellAt(e);if(p)sel(p)});
+G.addEventListener("pointerup",end);
+G.addEventListener("pointercancel",()=>{start=null;cur=[];paint()});
+$("new").addEventListener("click",newGame);
+let ac=null,master=null,mTimer=null,beat=0,musicOn=true;
+try{if(localStorage.getItem("musica")==="no")musicOn=false}catch(e){}
+const MEL=[261.63,293.66,329.63,392,440,523.25],PAD=[[130.81,196,329.63],[110,164.81,261.63],[174.61,261.63,440],[98,196,293.66]];
+function tone(f,t,d,v,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.08);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.1)}
+function tick(){const t=ac.currentTime+.05;if(beat%4===0)PAD[(beat/4|0)%4].forEach(f=>tone(f,t,3.4,.035,"triangle"));if(Math.random()<.65)tone(MEL[Math.random()*MEL.length|0],t,1.8,.05,"sine");beat++}
+function musicStart(){if(!musicOn)return;if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();master=ac.createGain();master.gain.value=.6;master.connect(ac.destination)}ac.resume();clearInterval(mTimer);tick();mTimer=setInterval(tick,750)}
+function musicStop(){clearInterval(mTimer);mTimer=null;if(ac)ac.suspend()}
+function sfx(k){if(!ac||!musicOn)return;ac.resume();const t=ac.currentTime+.02;if(k==="ok")[523.25,659.25,783.99].forEach((f,i)=>tone(f,t+i*.09,.5,.09,"sine"));else if(k==="bad"){tone(220,t,.28,.07,"triangle");tone(185,t+.12,.35,.07,"triangle")}else if(k==="win")[523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,t+i*.14,.8,.09,"sine"));else tone(440,t,.12,.04,"sine")}
+function musicLabel(){$("musicBtn").textContent=musicOn?"🎵 Sonido: sí":"🔇 Sonido: no"}
+$("musicBtn").addEventListener("click",()=>{musicOn=!musicOn;try{localStorage.setItem("musica",musicOn?"si":"no")}catch(e){}musicLabel();musicOn?musicStart():musicStop()});
+document.addEventListener("pointerdown",()=>{if(musicOn&&!mTimer)musicStart()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){if(mTimer){clearInterval(mTimer);mTimer=null;if(ac)ac.suspend()}}else if(musicOn&&ac)musicStart()});
+musicLabel();
+newGame();
+</script>
+</body>
+</html>

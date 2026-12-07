@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mis juegos</title>
+<link rel="manifest" href="manifest-juegos.webmanifest"><link rel="icon" type="image/png" href="icons/juegos-192.png"><link rel="apple-touch-icon" href="icons/juegos.png"><meta name="theme-color" content="#2f9e44"><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script>
+<style>
+:root{--bg:#f4f8f2;--fg:#1c2a1c;--card:#fff;--line:#d3e3cf;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#121a12;--fg:#eaf3e8;--card:#1c271c;--line:#34493a;color-scheme:dark}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:18px 12px 30px;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+h1{font-size:2rem;margin:6px 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;width:min(96vw,720px)}
+.g{display:flex;flex-direction:column;align-items:center;gap:8px;background:var(--card);border:3px solid var(--line);border-radius:20px;padding:16px 8px;text-decoration:none;color:var(--fg);font-size:1.25rem;font-weight:800;text-align:center}
+.g img{width:min(34vw,120px);height:auto}
+</style></head>
+<body><h1>Mis juegos</h1><div class="grid"><a class="g" href="sopa-de-letras.html"><img src="icons/sopa-de-letras.png" alt=""><span>Sopa de letras</span></a><a class="g" href="frutas.html"><img src="icons/frutas.png" alt=""><span>Frutas</span></a><a class="g" href="memoria.html"><img src="icons/memoria.png" alt=""><span>Memoria</span></a><a class="g" href="puzzle.html"><img src="icons/puzzle.png" alt=""><span>Puzle</span></a><a class="g" href="adivina-la-palabra.html"><img src="icons/adivina-la-palabra.png" alt=""><span>Adivina la palabra</span></a><a class="g" href="sudoku-facil.html"><img src="icons/sudoku-facil.png" alt=""><span>Sudoku fácil</span></a><a class="g" href="cuentas-faciles.html"><img src="icons/cuentas-faciles.png" alt=""><span>Cuentas fáciles</span></a><a class="g" href="pasapalabra.html"><img src="icons/pasapalabra.png" alt=""><span>Pasapalabra</span></a><a class="g" href="ahorcado.html"><img src="icons/ahorcado.png" alt=""><span>Ahorcado</span></a></div></body></html>

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sudoku fácil</title>
+<style>
+:root{--bg:#fbf6ff;--fg:#261c33;--card:#fff;--line:#d9cce8;--acc:#7048c8;--given:#efe7fb;--peer:#f6f1fd;--match:#ffe8a3;--bad:#ffc9c9;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17131f;--fg:#efe9f8;--card:#221c2e;--line:#41365a;--acc:#a98bf0;--given:#2f2644;--peer:#272037;--match:#6b5a1f;--bad:#6b2a2a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17131f;--fg:#efe9f8;--card:#221c2e;--line:#41365a;--acc:#a98bf0;--given:#2f2644;--peer:#272037;--match:#6b5a1f;--bad:#6b2a2a;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;padding:14px 10px 28px;min-height:100vh;-webkit-user-select:none;user-select:none}
+h1{font-size:1.7rem;margin:4px 0}
+.help{font-size:1.1rem;text-align:center;max-width:430px;margin:2px 0 10px;line-height:1.35}
+#board{display:grid;width:min(94vw,440px);aspect-ratio:1;background:var(--card);border:4px solid var(--fg);border-radius:10px;overflow:hidden}
+.c{font-size:inherit;font-weight:800;line-height:1;padding:0;background:var(--card);color:var(--acc);border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
+.c.g{background:var(--given);color:var(--fg)}
+.c.p{background:var(--peer)}
+.c.g.p{background:var(--given)}
+.c.m{background:var(--match)}
+.c.s{background:var(--acc);color:#fff}
+.c.bad{background:var(--bad)}
+.c.br{border-right:4px solid var(--fg)}
+.c.bb{border-bottom:4px solid var(--fg)}
+#pad{display:flex;gap:6px;width:min(94vw,440px);margin:12px 0 4px}
+.pk{flex:1;min-width:0;height:66px;font-size:min(9vw,38px);font-weight:800;border:3px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);padding:0}
+.pk:disabled{opacity:.25}
+#msg{font-size:1.2rem;font-weight:700;color:var(--acc);min-height:2.6em;text-align:center;margin:8px 0 4px;max-width:430px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:14px;padding:12px 18px;font-size:1.15rem;font-weight:700;min-height:54px}
+.btn.alt{background:var(--card);color:var(--fg);border:3px solid var(--line)}
+.btn.alt.on{border-color:var(--acc)}
+</style>
+<link rel="manifest" href="manifest-sudoku-facil.webmanifest"><link rel="icon" type="image/png" href="icons/sudoku-facil-192.png"><link rel="apple-touch-icon" href="icons/sudoku-facil.png"><meta name="theme-color" content="#7048c8"><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></head>
+<body>
+<a href="index.html" style="align-self:flex-start;font-size:1.05rem;font-weight:700;color:inherit;opacity:.75;text-decoration:none;padding:6px 4px 2px">← Mis juegos</a>
+<h1>Sudoku fácil</h1>
+<p class="help">Toca un hueco y luego pulsa abajo lo que crees que va. No se puede repetir en la misma fila, columna ni recuadro.</p>
+<div id="board"></div>
+<div id="pad"></div>
+<div id="msg"></div>
+<div class="row"><button class="btn alt on" data-n="4">Fácil</button><button class="btn alt" data-n="6">Normal</button><button class="btn alt on" data-s="0">Números</button><button class="btn alt" data-s="1">Dibujos</button></div>
+<div class="row"><button class="btn" id="hintBtn">Pista</button><button class="btn" id="newBtn">Nueva partida</button><button class="btn" id="musicBtn">🎵 Sonido: sí</button></div>
+<script>
+const $=id=>document.getElementById(id);
+const E=["🍎","🍋","🍇","🍊","🍓","🍌"];
+let size=4,sym=false,sol=[],puz=[],cur=[],sel=-1,over=false,badI=-1;
+const say=t=>{$("msg").textContent=t};
+const SYM=v=>sym?E[v-1]:v;
+const dims=()=>[2,size===4?2:3];
+function ok(g,N,bh,bw,r,c,v){
+  for(let k=0;k<N;k++)if(g[r*N+k]===v||g[k*N+c]===v)return false;
+  const br=r-r%bh,bc=c-c%bw;
+  for(let a=0;a<bh;a++)for(let b=0;b<bw;b++)if(g[(br+a)*N+bc+b]===v)return false;
+  return true;
+}
+function count(g,N,bh,bw,lim){
+  let n=0;
+  (function rec(){
+    if(n>=lim)return;
+    const i=g.indexOf(0);
+    if(i<0){n++;return}
+    const r=i/N|0,c=i%N;
+    for(let v=1;v<=N;v++)if(ok(g,N,bh,bw,r,c,v)){g[i]=v;rec();g[i]=0;if(n>=lim)return}
+  })();
+  return n;
+}
+function full(N,bh,bw){
+  const g=Array(N*N).fill(0);
+  (function rec(i){
+    if(i===N*N)return true;
+    const r=i/N|0,c=i%N,vs=[...Array(N).keys()].map(x=>x+1).sort(()=>Math.random()-.5);
+    for(const v of vs)if(ok(g,N,bh,bw,r,c,v)){g[i]=v;if(rec(i+1))return true;g[i]=0}
+    return false;
+  })(0);
+  return g;
+}
+function make(){
+  const N=size,[bh,bw]=dims();
+  sol=full(N,bh,bw);puz=[...sol];
+  let rem=N===4?7:16;
+  for(const i of [...puz.keys()].sort(()=>Math.random()-.5)){
+    if(rem<=0)break;
+    const v=puz[i];puz[i]=0;
+    if(count([...puz],N,bh,bw,2)===1)rem--;else puz[i]=v;
+  }
+  cur=[...puz];sel=-1;over=false;badI=-1;
+}
+function render(){
+  const N=size,[bh,bw]=dims(),b=$("board");
+  b.style.gridTemplateColumns="repeat("+N+",minmax(0,1fr))";
+  b.style.gridTemplateRows="repeat("+N+",minmax(0,1fr))";
+  const sv=sel>=0?cur[sel]:0,sr=sel>=0?sel/N|0:-1,sc=sel>=0?sel%N:-1;
+  let h="";
+  for(let i=0;i<N*N;i++){
+    const r=i/N|0,c=i%N,v=cur[i];
+    let cl="c";
+    if(puz[i])cl+=" g";
+    if(i===sel)cl+=" s";
+    else if(sv&&v===sv)cl+=" m";
+    else if(sel>=0&&(r===sr||c===sc||(r-r%bh===sr-sr%bh&&c-c%bw===sc-sc%bw)))cl+=" p";
+    if(i===badI)cl+=" bad";
+    if((c+1)%bw===0&&c<N-1)cl+=" br";
+    if((r+1)%bh===0&&r<N-1)cl+=" bb";
+    h+=`<button class="${cl}" data-i="${i}">${v?SYM(v):""}</button>`;
+  }
+  b.innerHTML=h;
+  const k=b.firstElementChild;
+  if(k)b.style.fontSize=Math.round(k.clientWidth*(sym?.62:.58))+"px";
+  $("pad").innerHTML=Array.from({length:N},(_,j)=>{const v=j+1,n=cur.filter(x=>x===v).length;return `<button class="pk" data-v="${v}"${n===N?" disabled":""}>${SYM(v)}</button>`}).join("");
+}
+function win(){over=true;say("¡Lo lograste! Sudoku completo.");sfx("win")}
+function place(v){
+  if(over)return;
+  if(sel<0||puz[sel]||cur[sel]){say("Toca primero un hueco vacío.");sfx("bad");return}
+  if(v===sol[sel]){
+    cur[sel]=v;
+    if(cur.every(x=>x))win();else{say("¡Muy bien!");sfx("ok")}
+    render();
+  }else{
+    badI=sel;say("Ese no encaja ahí. Prueba con otro.");sfx("bad");render();
+    setTimeout(()=>{badI=-1;render()},700);
+  }
+}
+function hint(){
+  if(over)return;
+  let i=sel;
+  if(i<0||cur[i]){const e=[...cur.keys()].filter(k=>!cur[k]);i=e[Math.random()*e.length|0]}
+  sel=i;cur[i]=sol[i];
+  if(cur.every(x=>x))win();else{say("Te he puesto una. ¡Sigue tú!");sfx("ok")}
+  render();
+}
+function newGame(){make();say("");render()}
+$("board").addEventListener("click",e=>{const c=e.target.closest(".c");if(c){sel=+c.dataset.i;sfx("tap");render()}});
+$("pad").addEventListener("click",e=>{const k=e.target.closest(".pk");if(k&&!k.disabled)place(+k.dataset.v)});
+$("hintBtn").addEventListener("click",hint);
+$("newBtn").addEventListener("click",newGame);
+document.querySelectorAll("[data-n]").forEach(b=>b.addEventListener("click",()=>{
+  size=+b.dataset.n;
+  document.querySelectorAll("[data-n]").forEach(x=>x.classList.toggle("on",x===b));
+  newGame();
+}));
+document.querySelectorAll("[data-s]").forEach(b=>b.addEventListener("click",()=>{
+  sym=b.dataset.s==="1";
+  document.querySelectorAll("[data-s]").forEach(x=>x.classList.toggle("on",x===b));
+  render();
+}));
+window.addEventListener("resize",()=>render());
+/* Sonido */
+let ac=null,master=null,mTimer=null,beat=0,musicOn=true;
+try{if(localStorage.getItem("musica")==="no")musicOn=false}catch(e){}
+const MEL=[261.63,293.66,329.63,392,440,523.25],PAD=[[130.81,196,329.63],[110,164.81,261.63],[174.61,261.63,440],[98,196,293.66]];
+function tone(f,t,d,v,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.08);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.1)}
+function tick(){const t=ac.currentTime+.05;if(beat%4===0)PAD[(beat/4|0)%4].forEach(f=>tone(f,t,3.4,.035,"triangle"));if(Math.random()<.65)tone(MEL[Math.random()*MEL.length|0],t,1.8,.05,"sine");beat++}
+function musicStart(){if(!musicOn)return;if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();master=ac.createGain();master.gain.value=.6;master.connect(ac.destination)}ac.resume();clearInterval(mTimer);tick();mTimer=setInterval(tick,750)}
+function musicStop(){clearInterval(mTimer);mTimer=null;if(ac)ac.suspend()}
+function sfx(k){if(!ac||!musicOn)return;ac.resume();const t=ac.currentTime+.02;if(k==="ok")[523.25,659.25,783.99].forEach((f,i)=>tone(f,t+i*.09,.5,.09,"sine"));else if(k==="bad"){tone(220,t,.28,.07,"triangle");tone(185,t+.12,.35,.07,"triangle")}else if(k==="win")[523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,t+i*.14,.8,.09,"sine"));else tone(440,t,.12,.04,"sine")}
+function musicLabel(){$("musicBtn").textContent=musicOn?"🎵 Sonido: sí":"🔇 Sonido: no"}
+$("musicBtn").addEventListener("click",()=>{musicOn=!musicOn;try{localStorage.setItem("musica",musicOn?"si":"no")}catch(e){}musicLabel();musicOn?musicStart():musicStop()});
+document.addEventListener("pointerdown",()=>{if(musicOn&&!mTimer)musicStart()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){if(mTimer){clearInterval(mTimer);mTimer=null;if(ac)ac.suspend()}}else if(musicOn&&ac)musicStart()});
+musicLabel();
+newGame();
+</script>
+</body>
+</html>

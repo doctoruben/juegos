@@ -1,0 +1,22 @@
+{
+ "name": "Puzle",
+ "short_name": "Puzle",
+ "start_url": "puzzle.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#ffffff",
+ "theme_color": "#0c8599",
+ "icons": [
+  {
+   "src": "icons/puzzle-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/puzzle.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

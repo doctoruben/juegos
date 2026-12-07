@@ -1,0 +1,22 @@
+{
+ "name": "Sopa de letras",
+ "short_name": "Sopa de letr",
+ "start_url": "sopa-de-letras.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#ffffff",
+ "theme_color": "#e03131",
+ "icons": [
+  {
+   "src": "icons/sopa-de-letras-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/sopa-de-letras.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

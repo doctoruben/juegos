@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Frutas: junta tres</title>
+<style>
+:root{--bg:#fff8ec;--fg:#2b2118;--card:#fff;--line:#e7d9bf;--acc:#d9480f;--tile:#fffdf8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a1714;--fg:#f4ece0;--card:#262019;--line:#40372b;--acc:#ff8a4c;--tile:#332b22;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1a1714;--fg:#f4ece0;--card:#262019;--line:#40372b;--acc:#ff8a4c;--tile:#332b22;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;padding:14px 10px 28px;min-height:100vh;-webkit-user-select:none;user-select:none}
+h1{font-size:1.7rem;margin:4px 0}
+.help{font-size:1.15rem;text-align:center;max-width:420px;margin:2px 0 10px;line-height:1.35}
+.stats{display:flex;gap:22px;font-size:1.3rem;font-weight:700;margin-bottom:10px}
+#grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:min(94vw,440px);background:var(--card);border:2px solid var(--line);border-radius:16px;padding:8px}
+.t{aspect-ratio:1;border:2px solid var(--line);background:var(--tile);border-radius:14px;font-size:min(11vw,48px);padding:0;display:flex;align-items:center;justify-content:center;transition:transform .3s,opacity .3s;cursor:pointer}
+.t.sel{outline:5px solid var(--acc);transform:scale(1.1);z-index:1}
+.t.pop{transform:scale(0);opacity:0}
+.t.hint{animation:pulse .8s ease-in-out infinite;border-color:var(--acc)}
+@keyframes pulse{50%{transform:scale(1.12)}}
+#msg{font-size:1.2rem;font-weight:700;color:var(--acc);min-height:2.6em;text-align:center;margin:12px 0 4px;max-width:420px}
+.row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:14px;padding:14px 22px;font-size:1.2rem;font-weight:700;min-height:56px}
+</style>
+<link rel="manifest" href="manifest-frutas.webmanifest"><link rel="icon" type="image/png" href="icons/frutas-192.png"><link rel="apple-touch-icon" href="icons/frutas.png"><meta name="theme-color" content="#e8590c"><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></head>
+<body>
+<a href="index.html" style="align-self:flex-start;font-size:1.05rem;font-weight:700;color:inherit;opacity:.75;text-decoration:none;padding:6px 4px 2px">← Mis juegos</a>
+<h1>Frutas</h1>
+<p class="help">Toca una fruta y después otra que esté pegada a ella para cambiarlas. Junta tres iguales en fila o en columna.</p>
+<div class="stats"><span>Puntos: <span id="score">0</span></span><span>Récord: <span id="best">0</span></span></div>
+<div id="grid"></div>
+<div id="msg"></div>
+<div class="row"><button class="btn" id="hintBtn">Pista</button><button class="btn" id="newBtn">Nueva partida</button><button class="btn" id="musicBtn">🎵 Sonido: sí</button></div>
+<script>
+const N=6,F=["🍎","🍋","🍇","🍊","🍓"];
+let b,sel=null,hint=[],busy=false,score=0,best=0;
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const rnd=()=>Math.random()*F.length|0;
+const sw=(i,j)=>{const t=b[i];b[i]=b[j];b[j]=t};
+try{best=+localStorage.getItem("frutas-best")||0}catch(e){}
+function runs(){
+  const m=new Set();
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    const v=b[r*N+c];if(v<0)continue;
+    if(c<=N-3&&b[r*N+c+1]===v&&b[r*N+c+2]===v)[0,1,2].forEach(i=>m.add(r*N+c+i));
+    if(r<=N-3&&b[(r+1)*N+c]===v&&b[(r+2)*N+c]===v)[0,1,2].forEach(i=>m.add((r+i)*N+c));
+  }
+  return m;
+}
+function findMove(){
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    const i=r*N+c;
+    for(const j of [c<N-1?i+1:-1,r<N-1?i+N:-1]){
+      if(j<0)continue;
+      sw(i,j);const ok=runs().size>0;sw(i,j);
+      if(ok)return [i,j];
+    }
+  }
+  return null;
+}
+function fresh(){
+  do{b=Array.from({length:N*N},rnd)}while(runs().size||!findMove());
+}
+function render(pop){
+  $("grid").innerHTML=b.map((v,i)=>`<button class="t${sel===i?" sel":""}${pop&&pop.has(i)?" pop":""}${hint.includes(i)?" hint":""}" data-i="${i}" aria-label="fruta">${v>=0?F[v]:""}</button>`).join("");
+  $("score").textContent=score;$("best").textContent=best;
+}
+function say(t){$("msg").textContent=t}
+async function resolve(){
+  let m,combo=0;
+  while((m=runs()).size){
+    combo++;
+    sfx("ok");render(m);await sleep(320);
+    score+=m.size*10;
+    m.forEach(i=>b[i]=-1);
+    for(let c=0;c<N;c++){
+      let w=N-1;
+      for(let r=N-1;r>=0;r--){
+        if(b[r*N+c]>=0){const v=b[r*N+c];b[r*N+c]=-1;b[w*N+c]=v;w--}
+      }
+      for(let r=w;r>=0;r--)b[r*N+c]=rnd();
+    }
+    render();await sleep(260);
+  }
+  say(combo>1?"¡Qué bien! Cayeron más frutas y juntaron otras":"¡Muy bien!");
+  if(score>best){best=score;try{localStorage.setItem("frutas-best",best)}catch(e){}}
+  if(!findMove()){say("No quedaban jugadas, mezclo las frutas…");await sleep(900);fresh();}
+  render();
+}
+async function tap(i){
+  if(busy)return;
+  hint=[];
+  if(sel===null){sel=i;sfx("tap");render();return}
+  if(sel===i){sel=null;render();return}
+  const a=sel;sel=null;
+  const adj=(Math.abs(a-i)===1&&(a/N|0)===(i/N|0))||Math.abs(a-i)===N;
+  if(!adj){sel=i;render();return}
+  busy=true;
+  sw(a,i);render();await sleep(200);
+  if(runs().size){await resolve()}
+  else{sw(a,i);render();sfx("bad");say("Esas dos no juntan tres. Prueba con otras, sin prisa.")}
+  busy=false;
+}
+$("grid").addEventListener("click",e=>{const t=e.target.closest(".t");if(t)tap(+t.dataset.i)});
+$("hintBtn").addEventListener("click",()=>{if(busy)return;const m=findMove();if(m){sel=null;hint=m;say("Mira las frutas que se mueven: cámbialas entre sí.");render()}});
+$("newBtn").addEventListener("click",()=>{if(busy)return;score=0;sel=null;hint=[];fresh();say("");render()});
+let ac=null,master=null,mTimer=null,beat=0,musicOn=true;
+try{if(localStorage.getItem("musica")==="no")musicOn=false}catch(e){}
+const MEL=[261.63,293.66,329.63,392,440,523.25],PAD=[[130.81,196,329.63],[110,164.81,261.63],[174.61,261.63,440],[98,196,293.66]];
+function tone(f,t,d,v,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.08);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.1)}
+function tick(){const t=ac.currentTime+.05;if(beat%4===0)PAD[(beat/4|0)%4].forEach(f=>tone(f,t,3.4,.035,"triangle"));if(Math.random()<.65)tone(MEL[Math.random()*MEL.length|0],t,1.8,.05,"sine");beat++}
+function musicStart(){if(!musicOn)return;if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();master=ac.createGain();master.gain.value=.6;master.connect(ac.destination)}ac.resume();clearInterval(mTimer);tick();mTimer=setInterval(tick,750)}
+function musicStop(){clearInterval(mTimer);mTimer=null;if(ac)ac.suspend()}
+function sfx(k){if(!ac||!musicOn)return;ac.resume();const t=ac.currentTime+.02;if(k==="ok")[523.25,659.25,783.99].forEach((f,i)=>tone(f,t+i*.09,.5,.09,"sine"));else if(k==="bad"){tone(220,t,.28,.07,"triangle");tone(185,t+.12,.35,.07,"triangle")}else if(k==="win")[523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,t+i*.14,.8,.09,"sine"));else tone(440,t,.12,.04,"sine")}
+function musicLabel(){$("musicBtn").textContent=musicOn?"🎵 Sonido: sí":"🔇 Sonido: no"}
+$("musicBtn").addEventListener("click",()=>{musicOn=!musicOn;try{localStorage.setItem("musica",musicOn?"si":"no")}catch(e){}musicLabel();musicOn?musicStart():musicStop()});
+document.addEventListener("pointerdown",()=>{if(musicOn&&!mTimer)musicStart()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){if(mTimer){clearInterval(mTimer);mTimer=null;if(ac)ac.suspend()}}else if(musicOn&&ac)musicStart()});
+musicLabel();
+fresh();render();
+</script>
+</body>
+</html>

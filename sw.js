@@ -1,0 +1,8 @@
+const C="juegos-v1";
+const FILES=["./", "adivina-la-palabra.html", "ahorcado.html", "cuentas-faciles.html", "frutas.html", "icons/adivina-la-palabra-192.png", "icons/adivina-la-palabra.png", "icons/ahorcado-192.png", "icons/ahorcado.png", "icons/cuentas-faciles-192.png", "icons/cuentas-faciles.png", "icons/frutas-192.png", "icons/frutas.png", "icons/juegos-192.png", "icons/juegos.png", "icons/memoria-192.png", "icons/memoria.png", "icons/pasapalabra-192.png", "icons/pasapalabra.png", "icons/puzzle-192.png", "icons/puzzle.png", "icons/sopa-de-letras-192.png", "icons/sopa-de-letras.png", "icons/sudoku-facil-192.png", "icons/sudoku-facil.png", "index.html", "manifest-adivina-la-palabra.webmanifest", "manifest-ahorcado.webmanifest", "manifest-cuentas-faciles.webmanifest", "manifest-frutas.webmanifest", "manifest-juegos.webmanifest", "manifest-memoria.webmanifest", "manifest-pasapalabra.webmanifest", "manifest-puzzle.webmanifest", "manifest-sopa-de-letras.webmanifest", "manifest-sudoku-facil.webmanifest", "memoria.html", "pasapalabra.html", "puzzle.html", "sopa-de-letras.html", "sudoku-facil.html"];
+self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
+self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
+self.addEventListener("fetch",e=>{
+  if(e.request.method!=="GET"||new URL(e.request.url).origin!==location.origin)return;
+  e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request)));
+});
