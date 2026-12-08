@@ -26,7 +26,14 @@ h1{font-size:1.5rem;margin:0 0 8px}
 @media (orientation:landscape){#paint{flex-direction:row}.bar{flex-direction:column}.bar span{width:0!important}#area{min-width:0;align-self:stretch}}
 #popup{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:14px;z-index:2}
 #box{background:var(--card);border-radius:22px;padding:18px;width:min(100%,420px);max-height:100%;overflow:auto}
-#palette{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:12px}
+#palette,#custom{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+#custom:not(:empty){margin-top:14px;padding-top:14px;border-top:4px dashed var(--line)}
+#box .btn{width:100%;margin-top:14px;font-size:1.25rem}
+#preview{height:90px;border-radius:18px;border:3px solid rgba(0,0,0,.25);margin-bottom:8px}
+#mixer label{display:block;font-weight:700;font-size:1.1rem;margin-top:10px}
+#mixer input{-webkit-appearance:none;appearance:none;width:100%;height:30px;border-radius:15px;border:2px solid rgba(0,0,0,.25);margin:8px 0 0;touch-action:none}
+#mixer input::-webkit-slider-thumb{-webkit-appearance:none;width:44px;height:44px;border-radius:50%;background:#fff;border:4px solid #444}
+#mixer input::-moz-range-thumb{width:36px;height:36px;border-radius:50%;background:#fff;border:4px solid #444}
 .col{aspect-ratio:1;border-radius:50%;border:3px solid rgba(0,0,0,.2);padding:0;font-size:1.5rem}
 .col.on{border:6px solid var(--fg)}
 .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}
@@ -60,11 +67,25 @@ h1{font-size:1.5rem;margin:0 0 8px}
     <span style="width:58px"></span>
   </div>
 </div>
-<div id="popup" hidden role="dialog" aria-label="Colores"><div id="box"><div id="palette"></div></div></div>
+<div id="popup" hidden role="dialog" aria-label="Colores"><div id="box">
+  <div id="colors">
+    <div id="palette"></div>
+    <div id="custom"></div>
+    <button class="btn" id="newColorBtn">✨ Crear un color</button>
+  </div>
+  <div id="mixer" hidden>
+    <div id="preview"></div>
+    <label>Color<input type="range" id="hue" min="0" max="359" value="200"></label>
+    <label>Fuerza<input type="range" id="sat" min="0" max="100" value="80"></label>
+    <label>Claro u oscuro<input type="range" id="lig" min="10" max="92" value="55"></label>
+    <button class="btn" id="useBtn">✔ Usar este color</button>
+    <button class="btn" id="cancelBtn">← Volver</button>
+  </div>
+</div></div>
 <script>
 const $=id=>document.getElementById(id);
 const IDS="1F692 1F693 1F691 1F9D1-200D-1F692 1F46E 1F415-200D-1F9BA 1F9AE 1F415 1F429 1F6A4 1F6F3 1F69B 1F6FB 1F477 26D1 1F6A8 1F9EF 1F436 1F431 1F430 1F43B 1F981 1F418 1F422 1F427 1F989 1F416 1F404 1F434 1F984 1F433 1F420 1F419 1F980 1F98B 1F41D 1F41E 1F33B 1F337 1F333 1F344 1F308 1F3E0 1F3F0 1F697 1F682 1F69C 1F680 2708 26F5 1F681 1F34E 1F353 1F349 1F366 1F9C1 1F382 1F388 1FA81 1F9F8 26C4".split(" ");
-const COLORS=[["#e03131","Rojo"],["#ff8787","Coral"],["#f783ac","Rosa"],["#ff922b","Naranja"],["#ffd43b","Amarillo"],["#ffc9a8","Piel"],["#8ce99a","Verde claro"],["#2f9e44","Verde"],["#66d9e8","Celeste"],["#1c7ed6","Azul"],["#364fc7","Azul oscuro"],["#9c36b5","Morado"],["#d0bfff","Lila"],["#8d5524","Marrón"],["#c68642","Canela"],["#adb5bd","Gris"],["#212529","Negro"],["#ffffff","Borrar"]];
+const COLORS=[["#e03131","Rojo"],["#862e2e","Granate"],["#ff8787","Coral"],["#f783ac","Rosa"],["#e64980","Fucsia"],["#ffc9de","Rosa claro"],["#ff922b","Naranja"],["#e8590c","Mandarina"],["#ffd8a8","Melocotón"],["#ffd43b","Amarillo"],["#fff3a3","Amarillo claro"],["#e6a700","Dorado"],["#a9e34b","Lima"],["#8ce99a","Verde claro"],["#2f9e44","Verde"],["#1b5e20","Verde oscuro"],["#808b24","Oliva"],["#12b886","Turquesa"],["#c3fae8","Menta"],["#66d9e8","Celeste"],["#a5d8ff","Cielo"],["#1c7ed6","Azul"],["#364fc7","Azul oscuro"],["#14286b","Marino"],["#9c36b5","Morado"],["#7048e8","Violeta"],["#d0bfff","Lila"],["#ffe3cf","Piel clara"],["#ffc9a8","Piel"],["#c68642","Canela"],["#8d5524","Marrón"],["#5c3317","Chocolate"],["#dee2e6","Gris claro"],["#adb5bd","Gris"],["#212529","Negro"],["#ffffff","Borrar"]];
 const N=900,cv=$("canvas"),ctx=cv.getContext("2d");
 const mk=()=>{const c=document.createElement("canvas");c.width=c.height=N;return c};
 const paint=mk(),pg=paint.getContext("2d",{willReadFrequently:true}),lines=mk(),lg=lines.getContext("2d",{willReadFrequently:true});
@@ -140,18 +161,52 @@ cv.addEventListener("click",e=>{
 });
 function mark(){$("colorBtn").style.background=color;$("colorBtn").textContent=color==="#ffffff"?"🧽":"🎨"}
 mark();
-$("colorBtn").onclick=()=>$("popup").hidden=false;
+$("colorBtn").onclick=()=>{mixer(false);$("popup").hidden=false};
 $("popup").onclick=e=>{if(e.target===$("popup"))$("popup").hidden=true};
 /* tocar fuera del dibujo pinta el fondo */
 $("paint").onclick=e=>{if(wall&&e.target.matches("#paint,#area,.bar,.bar span"))fill(0,0)};
 addEventListener("resize",()=>{if(!$("paint").hidden)fit()});
-COLORS.forEach(([c,name],i)=>{
+function choose(c){
+  color=c;mark();
+  document.querySelectorAll(".col").forEach(x=>x.classList.toggle("on",x.dataset.c===c));
+  $("popup").hidden=true;
+}
+function swatch(box,c,name){
   const b=document.createElement("button");
-  b.className="col"+(i?"":" on");b.style.background=c;b.setAttribute("aria-label",name);
+  b.className="col"+(c===color?" on":"");b.dataset.c=c;b.style.background=c;b.setAttribute("aria-label",name);
   if(name==="Borrar")b.textContent="🧽";
-  b.onclick=()=>{color=c;mark();document.querySelectorAll(".col").forEach(x=>x.classList.toggle("on",x===b));$("popup").hidden=true};
-  $("palette").appendChild(b);
-});
+  b.onclick=()=>choose(c);
+  box.appendChild(b);
+}
+COLORS.forEach(([c,name])=>swatch($("palette"),c,name));
+/* colores inventados: se guardan los 12 últimos */
+const MINE="pintar-colores";
+let custom=[];
+try{custom=JSON.parse(localStorage.getItem(MINE)).filter(c=>/^#[0-9a-f]{6}$/.test(c)).slice(0,12)}catch(e){}
+function drawCustom(){$("custom").textContent="";custom.forEach((c,i)=>swatch($("custom"),c,"Mi color "+(i+1)))}
+drawCustom();
+function hex(h,s,l){
+  s/=100;l/=100;
+  const f=n=>{const k=(n+h/30)%12,v=l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1));return Math.round(v*255).toString(16).padStart(2,"0")};
+  return "#"+f(0)+f(8)+f(4);
+}
+function mix(){
+  const h=+$("hue").value,s=+$("sat").value,l=+$("lig").value;
+  $("preview").style.background=hex(h,s,l);
+  $("hue").style.background="linear-gradient(to right,"+[0,60,120,180,240,300,359].map(x=>hex(x,90,55)).join()+")";
+  $("sat").style.background="linear-gradient(to right,"+hex(h,0,l)+","+hex(h,100,l)+")";
+  $("lig").style.background="linear-gradient(to right,"+[10,50,92].map(x=>hex(h,s,x)).join()+")";
+}
+function mixer(on){$("mixer").hidden=!on;$("colors").hidden=on;if(on)mix();$("box").scrollTop=0}
+["hue","sat","lig"].forEach(i=>$(i).addEventListener("input",mix));
+$("newColorBtn").onclick=()=>mixer(true);
+$("cancelBtn").onclick=()=>mixer(false);
+$("useBtn").onclick=()=>{
+  const c=hex(+$("hue").value,+$("sat").value,+$("lig").value);
+  custom=[c,...custom.filter(x=>x!==c)].slice(0,12);
+  try{localStorage.setItem(MINE,JSON.stringify(custom))}catch(e){}
+  color=c;drawCustom();mixer(false);choose(c);
+};
 IDS.forEach((id,i)=>{
   const b=document.createElement("button");
   b.className="thumb";b.setAttribute("aria-label","Dibujo "+(i+1));
