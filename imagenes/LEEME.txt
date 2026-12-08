@@ -1,0 +1,5 @@
+Sube aquí tus imágenes para colorear (png, jpg, jpeg, webp, gif o svg).
+Aparecen solas al principio de la galería de Pintar, sin tocar el código.
+
+Quedan mejor con líneas negras gruesas, zonas cerradas y fondo blanco.
+El repositorio es público: cualquiera puede ver lo que subas.

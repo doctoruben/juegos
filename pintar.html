@@ -12,7 +12,8 @@ html,body{margin:0}
 body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;padding:10px 10px 28px;min-height:100vh;-webkit-user-select:none;user-select:none}
 h1{font-size:1.5rem;margin:0 0 8px}
 [hidden]{display:none!important}
-#gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;width:min(96vw,640px)}
+#mine:not(:empty){margin-bottom:18px;padding-bottom:18px;border-bottom:4px dashed var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;width:min(96vw,640px)}
 .thumb{background:#fff;border:3px solid var(--line);border-radius:16px;padding:6px;aspect-ratio:1}
 .thumb img{width:100%;height:100%;object-fit:contain;display:block}
 #paint{position:fixed;inset:0;display:flex;flex-direction:column;background:#fff;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);touch-action:manipulation}
@@ -41,7 +42,8 @@ h1{font-size:1.5rem;margin:0 0 8px}
   <div class="row"><a class="btn" href="index.html" style="text-decoration:none;display:flex;align-items:center">← Mis juegos</a></div>
   <div class="row"><button class="btn" id="fileBtn">📁 Abrir otra imagen</button></div>
   <input type="file" id="file" accept="image/*" hidden>
-  <div id="gallery"></div>
+  <div id="mine" class="grid"></div>
+  <div id="gallery" class="grid"></div>
   <p class="credit">Dibujos adaptados de <a href="https://openmoji.org">OpenMoji</a>, licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es">CC BY-SA 4.0</a>.</p>
 </div>
 <div id="paint" hidden>
@@ -72,7 +74,7 @@ function fit(){const a=$("area"),side=Math.max(0,Math.min(a.clientWidth,a.client
 function frame(){const d=pg.getImageData(0,0,1,1).data;$("paint").style.background="rgb("+d[0]+","+d[1]+","+d[2]+")"}
 function show(){frame();ctx.globalCompositeOperation="source-over";ctx.drawImage(paint,0,0);ctx.globalCompositeOperation="multiply";ctx.drawImage(lines,0,0);$("undoBtn").disabled=!undo.length}
 function keep(){if(key)try{localStorage.setItem(key,paint.toDataURL())}catch(e){}}
-function open(src,id){
+function open(src,id,own){
   const img=new Image();
   img.onload=()=>{
     white(lg);white(pg);
@@ -91,7 +93,7 @@ function open(src,id){
     const d=lg.getImageData(0,0,N,N).data;
     wall=new Uint8Array(N*N);
     for(let i=0;i<N*N;i++)wall[i]=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11<128?1:0;
-    undo=[];key=id?"pintar2-"+id:null;
+    undo=[];key=id?"pintar2-"+id:own?"pintar2-img-"+own:null;
     $("pick").hidden=true;$("paint").hidden=false;fit();show();
     let saved=null;try{saved=key&&localStorage.getItem(key)}catch(e){}
     if(saved){const p=new Image(),k=key;p.onload=()=>{if(k===key){pg.drawImage(p,0,0);show()}};p.src=saved}
@@ -157,6 +159,27 @@ IDS.forEach((id,i)=>{
   b.onclick=()=>open("dibujos/"+id+".svg",id);
   $("gallery").appendChild(b);
 });
+/* imágenes propias: todo lo que haya en la carpeta "imagenes" del repositorio */
+const LIST="pintar-imagenes";
+function mine(files){
+  $("mine").textContent="";
+  files.forEach(([name,sha])=>{
+    const src="imagenes/"+encodeURIComponent(name)+"?v="+sha;
+    const b=document.createElement("button"),i=document.createElement("img");
+    b.className="thumb";b.setAttribute("aria-label",name);i.alt="";
+    i.onerror=()=>b.remove();i.src=src;b.appendChild(i);
+    b.onclick=()=>open(src,null,name);
+    $("mine").appendChild(b);
+  });
+}
+try{mine(JSON.parse(localStorage.getItem(LIST))||[])}catch(e){}
+fetch("https://api.github.com/repos/doctoruben/juegos/contents/imagenes")
+  .then(r=>r.ok?r.json():Promise.reject())
+  .then(a=>{
+    const files=a.filter(x=>x.type==="file"&&/\.(png|jpe?g|webp|gif|svg)$/i.test(x.name)).map(x=>[x.name,x.sha]);
+    try{localStorage.setItem(LIST,JSON.stringify(files))}catch(e){}
+    mine(files);
+  }).catch(()=>{});
 $("fileBtn").onclick=()=>$("file").click();
 $("file").onchange=e=>{const f=e.target.files[0];if(f){const r=new FileReader();r.onload=()=>open(r.result,null);r.readAsDataURL(f)}e.target.value=""};
 $("backBtn").onclick=()=>{$("paint").hidden=true;$("pick").hidden=false};
