@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bloques</title>
+<style>
+:root{--bg:#f3f4f8;--fg:#1b1f33;--card:#fff;--line:#cfd3e6;--acc:#087f5b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11131f;--fg:#e9ebf7;--card:#1b1e30;--line:#363b5c;--acc:#0ca678;color-scheme:dark}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;padding:14px 10px 28px;min-height:100vh;-webkit-user-select:none;user-select:none}
+h1{font-size:1.6rem;margin:2px 0}
+.help{font-size:1.1rem;text-align:center;max-width:430px;margin:2px 0 6px;line-height:1.35}
+.stats{font-size:1.2rem;font-weight:700;margin-bottom:8px;text-align:center}
+#game{width:min(80vw,350px,32vh);aspect-ratio:7/10;background:#161a2e;border:3px solid var(--line);border-radius:14px;touch-action:none;display:block}
+#msg{font-size:1.25rem;font-weight:700;min-height:2.4em;display:flex;align-items:center;text-align:center;margin:4px 0;max-width:430px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:14px;padding:12px 18px;font-size:1.15rem;font-weight:700;min-height:54px}
+.btn.alt{background:var(--card);color:var(--fg);border:3px solid var(--line);padding:12px 10px}
+.btn.alt.on{border-color:var(--acc)}
+.pad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:min(94vw,420px);margin-bottom:10px}
+.pad button{font-size:2rem;min-height:70px;padding:0;touch-action:manipulation}
+#playBtn{font-size:1.4rem;min-height:64px;padding:14px 40px;background:#2b7a37}
+</style>
+<link rel="manifest" href="manifest-bloques.webmanifest"><link rel="icon" type="image/png" href="icons/bloques-192.png"><link rel="apple-touch-icon" href="icons/bloques.png"><meta name="theme-color" content="#087f5b"><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></head>
+<body>
+<a href="index.html" style="align-self:flex-start;font-size:1.05rem;font-weight:700;color:inherit;opacity:.75;text-decoration:none;padding:6px 4px 2px">← Mis juegos</a>
+<h1>Bloques</h1>
+<p class="help">Coloca las piezas y completa filas enteras para borrarlas.</p>
+<div class="stats" id="stats"></div>
+<canvas id="game" width="420" height="600" aria-label="Tablero del juego"></canvas>
+<div id="msg" aria-live="polite"></div>
+<div class="pad"><button class="btn" id="leftBtn" aria-label="Izquierda">⬅️</button><button class="btn" id="turnBtn" aria-label="Girar">🔄</button><button class="btn" id="rightBtn" aria-label="Derecha">➡️</button><button class="btn" id="downBtn" aria-label="Bajar">⬇️</button></div>
+<div class="row"><button class="btn" id="playBtn">Empezar</button></div>
+<div class="row"><button class="btn alt on" data-s="1100">Despacio</button><button class="btn alt" data-s="750">Normal</button><button class="btn alt" data-s="450">Rápido</button></div>
+<div class="row"><button class="btn" id="newBtn">Nueva partida</button><button class="btn" id="soundBtn"></button></div>
+<script>
+const $=id=>document.getElementById(id);
+const say=t=>{$("msg").textContent=t};
+const cv=$("game"),g=cv.getContext("2d");
+const COLS=7,ROWS=10,C=60;
+/* piezas pequeñas, de una a tres casillas */
+const SHAPES=[[[0,0]],[[0,0],[1,0]],[[0,0],[1,0],[2,0]],[[0,0],[1,0],[0,1]]];
+const COL=["#ffd43b","#69db7c","#4dabf7","#ff8787"];
+let speed=1100,score=0,board=[],cur=null,state="ready",timer=0,sound=true,ac=null;
+try{sound=localStorage.getItem("musica")!=="no"}catch(e){}
+function audio(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(A)ac=new A()}if(ac)ac.resume()}
+function tone(f,d,delay){if(!sound||!ac)return;const t=ac.currentTime+.01+(delay||0),o=ac.createOscillator(),v=ac.createGain();o.type="triangle";o.frequency.value=f;v.gain.setValueAtTime(.0001,t);v.gain.linearRampToValueAtTime(.15,t+.02);v.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(v);v.connect(ac.destination);o.start(t);o.stop(t+d+.05)}
+const fits=(cells,x,y)=>cells.every(([a,b])=>x+a>=0&&x+a<COLS&&y+b>=0&&y+b<ROWS&&!board[y+b][x+a]);
+function spawn(){
+  const k=Math.random()*SHAPES.length|0;
+  cur={cells:SHAPES[k],c:COL[k],x:2,y:0};
+  if(!fits(cur.cells,cur.x,cur.y)){cur=null;state="over";clearTimeout(timer);say("Fin. Has completado "+score+" filas. ¡Muy bien!");tone(180,.5);ui()}
+}
+function ui(){
+  $("stats").textContent="Filas completadas: "+score;
+  $("playBtn").textContent=state==="play"?"Pausa":state==="paused"?"Seguir":state==="over"?"Jugar otra vez":"Empezar";
+}
+function cell(x,y,c){g.fillStyle=c;g.fillRect(x*C+3,y*C+3,C-6,C-6)}
+function draw(){
+  g.clearRect(0,0,420,600);
+  board.forEach((r,y)=>r.forEach((c,x)=>cell(x,y,c||"#222845")));
+  if(cur)for(const [a,b] of cur.cells)cell(cur.x+a,cur.y+b,cur.c);
+}
+function land(){
+  for(const [a,b] of cur.cells)board[cur.y+b][cur.x+a]=cur.c;
+  const keep=board.filter(r=>r.some(c=>!c)),n=ROWS-keep.length;
+  while(keep.length<ROWS)keep.unshift(Array(COLS).fill(null));
+  board=keep;
+  if(n){score+=n;say("¡Muy bien!");[523,659,784].forEach((f,i)=>tone(f,.4,i*.1))}else{say("");tone(260,.12)}
+  ui();spawn();
+}
+function down(){
+  if(state!=="play")return false;
+  if(fits(cur.cells,cur.x,cur.y+1)){cur.y++;draw();return true}
+  land();draw();return false;
+}
+function tick(){clearTimeout(timer);timer=setTimeout(()=>{down();if(state==="play")tick()},speed)}
+function move(d){if(state==="play"&&fits(cur.cells,cur.x+d,cur.y)){cur.x+=d;draw()}}
+function turn(){
+  if(state!=="play")return;
+  let r=cur.cells.map(([a,b])=>[-b,a]);
+  const mx=Math.min(...r.map(c=>c[0])),my=Math.min(...r.map(c=>c[1]));
+  r=r.map(([a,b])=>[a-mx,b-my]);
+  for(const d of [0,-1,1,-2])if(fits(r,cur.x+d,cur.y)){cur.cells=r;cur.x+=d;draw();return}
+}
+/* bajar: lleva la pieza hasta abajo */
+function drop(){if(state!=="play")return;const p=cur;while(state==="play"&&cur===p&&down());if(state==="play")tick()}
+function pause(){if(state!=="play")return;state="paused";clearTimeout(timer);say("En pausa");ui()}
+function play(){
+  audio();
+  if(state==="play"){pause();return}
+  if(state==="over")newGame();
+  state="play";say("");ui();tick();
+}
+function newGame(){clearTimeout(timer);score=0;state="ready";board=Array.from({length:ROWS},()=>Array(COLS).fill(null));spawn();say("Pulsa Empezar");ui();draw()}
+$("leftBtn").addEventListener("click",()=>move(-1));
+$("rightBtn").addEventListener("click",()=>move(1));
+$("turnBtn").addEventListener("click",turn);
+$("downBtn").addEventListener("click",drop);
+document.addEventListener("keydown",e=>{const f={ArrowLeft:()=>move(-1),ArrowRight:()=>move(1),ArrowUp:turn,ArrowDown:drop}[e.key];if(f){e.preventDefault();f()}});
+$("playBtn").addEventListener("click",play);
+$("newBtn").addEventListener("click",newGame);
+document.querySelectorAll("[data-s]").forEach(b=>b.addEventListener("click",()=>{
+  speed=+b.dataset.s;if(state==="play")tick();
+  document.querySelectorAll("[data-s]").forEach(x=>x.classList.toggle("on",x===b));
+}));
+function soundLabel(){$("soundBtn").textContent=sound?"🎵 Sonido: sí":"🔇 Sonido: no"}
+$("soundBtn").addEventListener("click",()=>{sound=!sound;try{localStorage.setItem("musica",sound?"si":"no")}catch(e){}audio();soundLabel()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()});
+soundLabel();newGame();
+</script>
+</body>
+</html>
